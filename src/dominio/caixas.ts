@@ -28,10 +28,8 @@ export function cantosDoObjeto(
   return cantosGirados(e, t.largura, t.altura, e.giro);
 }
 
-function pontosDaCota(d: DesenhoDaCota, texto: string | null, amb: Ambiente): Ponto[] {
-  const pontos = [d.p, d.q, ...d.chamadas.flat()];
-  if (texto) pontos.push(...cantosDoTexto(d.texto, amb.medirTexto(texto, COTA_TEXTO_MM, 600), COTA_TEXTO_MM, d.giro, amb.mm));
-  return pontos;
+function pontosDaCota(d: DesenhoDaCota, texto: string, amb: Ambiente): Ponto[] {
+  return [d.p, d.q, ...d.chamadas.flat(), ...cantosDoTexto(d.texto, amb.medirTexto(texto, COTA_TEXTO_MM, 600), COTA_TEXTO_MM, d.giro, amb.mm)];
 }
 
 export function caixaDoElemento(croqui: Croqui, e: Elemento, amb: Ambiente): Caixa | null {
@@ -55,7 +53,8 @@ export function caixaDoElemento(croqui: Croqui, e: Elemento, amb: Ambiente): Cai
     }
     case 'cota': {
       const t = textoDaMedida(e.medida, medidaNoDesenho(e), temEscala(croqui), fontesInformadas(croqui), mm);
-      return caixaDosPontos(pontosDaCota(desenhoDaCota(e, mm), t?.texto ?? null, amb));
+      // Medida sem valor não vai para a imagem, então não ocupa lugar nela.
+      return t ? caixaDosPontos(pontosDaCota(desenhoDaCota(e, mm), t.texto, amb)) : null;
     }
     case 'vestigio': {
       const m = centroDoMarcador(e, mm);

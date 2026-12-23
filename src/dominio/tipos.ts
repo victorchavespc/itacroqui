@@ -156,7 +156,8 @@ export const esquemaElemento = z.discriminatedUnion('tipo', [
 ]);
 
 export const TIPOS_DE_CROQUI = ['interno', 'via', 'veiculo', 'corpo', 'trajetoria', 'externo', 'branco'] as const;
-export const CAMADAS = ['base', 'paredes', 'objetos', 'desenhos', 'vestigios', 'medidas'] as const;
+/** De baixo para cima. Os vestígios ficam por cima de tudo. */
+export const CAMADAS = ['base', 'paredes', 'objetos', 'desenhos', 'medidas', 'vestigios'] as const;
 
 const estadoDaCamada = z.object({ visivel: z.boolean(), travada: z.boolean() });
 

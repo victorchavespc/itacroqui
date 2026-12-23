@@ -33,9 +33,9 @@ describe('símbolos', () => {
     if (arte.tipo !== 'tracos') return;
     // O tamanho no manifesto acompanha a proporção do desenho.
     expect(arte.desenho.largura / arte.desenho.altura).toBeCloseTo(s.largura / s.altura, 1);
-    // Só tinta e branco: legível em preto e branco.
+    // Só tinta, branco e cinza: legível em preto e branco.
     const cores = new Set(arte.desenho.tracos.flatMap((t) => [t.fundo, t.linha]).filter(Boolean));
-    for (const cor of cores) expect(['#fff', '#15181b', '#33383d']).toContain(cor);
+    for (const cor of cores) expect(['#fff', '#e6e7e6', '#33383d', '#15181b']).toContain(cor);
   });
 
   it('nenhum arquivo busca nada fora dele', () => {
