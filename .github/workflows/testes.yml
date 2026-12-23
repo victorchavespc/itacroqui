@@ -1,0 +1,59 @@
+name: Testes
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  calculos:
+    name: Cálculos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run verificar
+
+  # Monta croquis no site pronto, em cada tela e em cada motor. O WebKit é o motor do Safari e do iPhone.
+  navegador:
+    name: Navegador (${{ matrix.tela }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tela: celular
+            motor: chromium
+          - tela: computador
+            motor: chromium
+          - tela: iphone
+            motor: webkit
+          - tela: safari
+            motor: webkit
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.motor }}
+      - run: npx playwright test --trace off --project=${{ matrix.tela }}
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: falhas-${{ matrix.tela }}
+          path: test-results
+          retention-days: 7

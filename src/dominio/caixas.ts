@@ -1,0 +1,95 @@
+// Quanto espaço cada elemento ocupa, contando textos, marcadores e cotas. É o que faz a folha crescer.
+import { type Caixa, caixaDosPontos, cantosGirados, crescerCaixa, girar, type Ponto, soma, unirCaixas, vezes } from './geometria.ts';
+import { fontesInformadas, medidaNoDesenho, temEscala, textoDaMedida } from './medidas.ts';
+import {
+  type Ambiente,
+  cantosDoTexto,
+  centroDoMarcador,
+  COTA_TEXTO_MM,
+  desenhoDaCota,
+  desenhoDaCotaDaParede,
+  type DesenhoDaCota,
+  LINHA_MM,
+  MARCADOR_MM,
+  medidasDoTexto,
+  NORTE_MM,
+  tamanhoDesenhado,
+} from './papel.ts';
+import { corpoDaParede, pontoNaParede, paraFora } from './paredes.ts';
+import { type Croqui, type Elemento, type Parede, visivel } from './tipos.ts';
+
+/** Cantos do desenho do objeto, já com o tamanho mínimo de vestígio. */
+export function cantosDoObjeto(
+  e: { x: number; y: number; giro: number; largura: number; altura: number; simbolo?: string | null },
+  amb: Ambiente,
+): Ponto[] {
+  const t = tamanhoDesenhado({ simbolo: e.simbolo ?? null, largura: e.largura, altura: e.altura }, amb);
+  return cantosGirados(e, t.largura, t.altura, e.giro);
+}
+
+function pontosDaCota(d: DesenhoDaCota, texto: string, amb: Ambiente): Ponto[] {
+  return [d.p, d.q, ...d.chamadas.flat(), ...cantosDoTexto(d.texto, amb.medirTexto(texto, COTA_TEXTO_MM, 600), COTA_TEXTO_MM, d.giro, amb.mm)];
+}
+
+/** Cantos do retângulo que contém a seta e a letra N. */
+export function cantosDoNorte(e: Ponto & { giro: number }, mm: number): Ponto[] {
+  const { raio, topo } = NORTE_MM;
+  const centro = soma(e, girar({ x: 0, y: ((raio - topo) / 2) * mm }, e.giro));
+  return cantosGirados(centro, 2 * raio * mm, (raio + topo) * mm, e.giro);
+}
+
+export function caixaDoElemento(croqui: Croqui, e: Elemento, amb: Ambiente): Caixa | null {
+  const { mm } = amb;
+  switch (e.tipo) {
+    case 'parede': {
+      const pontos: Ponto[] = [...corpoDaParede(e)];
+      if (e.mostrarMedida) {
+        const t = textoDaMedida(e.medida, medidaNoDesenho(e), temEscala(croqui), fontesInformadas(croqui), mm);
+        if (t) pontos.push(...pontosDaCota(desenhoDaCotaDaParede(e, mm), t.texto, amb));
+      }
+      return caixaDosPontos(pontos);
+    }
+    case 'abertura': {
+      const w = croqui.elementos.find((x): x is Parede => x.id === e.parede && x.tipo === 'parede');
+      if (!w) return null;
+      const a = pontoNaParede(w, e.posicao - e.largura / 2);
+      const b = pontoNaParede(w, e.posicao + e.largura / 2);
+      const fora = vezes(paraFora(w), w.espessura);
+      return caixaDosPontos([a, b, soma(a, fora), soma(b, fora)]);
+    }
+    case 'cota': {
+      const t = textoDaMedida(e.medida, medidaNoDesenho(e), temEscala(croqui), fontesInformadas(croqui), mm);
+      // Medida sem valor não vai para a imagem, então não ocupa lugar nela.
+      return t ? caixaDosPontos(pontosDaCota(desenhoDaCota(e, mm), t.texto, amb)) : null;
+    }
+    case 'vestigio': {
+      const m = centroDoMarcador(e, mm);
+      const r = MARCADOR_MM * mm;
+      const marcador: Caixa = { x: m.x - r, y: m.y - r, largura: 2 * r, altura: 2 * r };
+      return e.simbolo === null ? marcador : unirCaixas([marcador, caixaDosPontos(cantosDoObjeto(e, amb))]);
+    }
+    case 'simbolo':
+      return caixaDosPontos(cantosDoObjeto(e, amb));
+    case 'forma':
+      return crescerCaixa(caixaDosPontos(cantosGirados(e, e.largura, e.altura, e.giro)), (LINHA_MM[e.espessura] / 2) * mm);
+    case 'imagem':
+      return caixaDosPontos(cantosGirados(e, e.largura, e.altura, e.giro));
+    case 'linha':
+      return crescerCaixa(caixaDosPontos(e.pontos), (e.seta === 'nenhuma' ? LINHA_MM[e.espessura] / 2 : 1.6) * mm);
+    case 'texto': {
+      const t = medidasDoTexto(e, amb);
+      return caixaDosPontos(cantosGirados(e, t.largura, t.altura, e.giro));
+    }
+    case 'norte':
+      return caixaDosPontos(cantosDoNorte(e, mm));
+  }
+}
+
+/** Espaço ocupado por tudo o que está visível. Null no croqui vazio. */
+export function caixaDoConteudo(croqui: Croqui, amb: Ambiente): Caixa | null {
+  const caixas = croqui.elementos.flatMap((e) => {
+    const c = visivel(croqui, e) ? caixaDoElemento(croqui, e, amb) : null;
+    return c ? [c] : [];
+  });
+  return unirCaixas(caixas);
+}
