@@ -4,6 +4,7 @@
 import { z } from 'zod';
 
 export const VERSAO_DO_FORMATO = 1;
+export const MAIOR_TITULO = 300;
 
 // O zod geraria código na hora para validar mais depressa, e a política de segurança do site não permite isso.
 z.config({ jitless: true });
@@ -167,7 +168,7 @@ const estadoDaCamada = z.object({ visivel: z.boolean(), travada: z.boolean() });
 export const esquemaCroqui = z.object({
   versao: z.literal(VERSAO_DO_FORMATO),
   id: z.string().min(1),
-  titulo: z.string().max(300),
+  titulo: z.string().max(MAIOR_TITULO),
   tipo: z.enum(TIPOS_DE_CROQUI),
   criadoEm: z.string(),
   alteradoEm: z.string(),

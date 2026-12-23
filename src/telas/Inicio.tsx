@@ -134,10 +134,7 @@ export function Inicio() {
     if (!f) return;
     const novos = await abrirArquivo(f);
     if (novos.length === 1) ir(`/croqui/${novos[0]}`);
-    else if (novos.length > 1) {
-      avisar({ texto: `${novos.length} croquis abertos.` });
-      atualizar();
-    }
+    else if (novos.length > 1) atualizar();
   };
 
   const pendentes = croquis?.filter(semBackup) ?? [];

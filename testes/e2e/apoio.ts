@@ -157,6 +157,26 @@ export async function guardado(page: Page): Promise<Croqui> {
   );
 }
 
+/** Põe um croqui no lugar do que está guardado. Só aparece depois de recarregar a página. */
+export async function guardar(page: Page, croqui: Croqui): Promise<void> {
+  await page.evaluate(
+    (novo) =>
+      new Promise<void>((ok, erro) => {
+        const pedido = indexedDB.open('itacroqui');
+        pedido.onerror = () => erro(pedido.error);
+        pedido.onsuccess = () => {
+          const tx = pedido.result.transaction('croquis', 'readwrite');
+          tx.objectStore('croquis').put(novo);
+          tx.oncomplete = () => {
+            pedido.result.close();
+            ok();
+          };
+        };
+      }),
+    croqui,
+  );
+}
+
 export async function elementos<T extends Elemento['tipo']>(page: Page, tipo: T): Promise<Extract<Elemento, { tipo: T }>[]> {
   return (await guardado(page)).elementos.filter((e): e is Extract<Elemento, { tipo: T }> => e.tipo === tipo);
 }

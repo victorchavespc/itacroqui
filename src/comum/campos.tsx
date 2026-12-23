@@ -2,6 +2,7 @@
 // a tela quando o campo recebe o foco.
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { escreverCurto, escreverNumero, lerGraus, lerMedida, type MedidaLida } from '../dominio/numeros.ts';
+import { MAIOR_TITULO } from '../dominio/tipos.ts';
 
 interface PropsDoCampo {
   rotulo: string;
@@ -174,7 +175,7 @@ export function CampoTexto({
   valor,
   aoMudar,
   linhas = 2,
-  maximo = 300,
+  maximo = MAIOR_TITULO,
   foco = false,
   semQuebra = false,
 }: {

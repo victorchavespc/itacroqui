@@ -1,6 +1,6 @@
 // Guardar, abrir, listar e apagar croquis.
 import { novoId } from '../dominio/croqui.ts';
-import { type Croqui, doTipo } from '../dominio/tipos.ts';
+import { type Croqui, doTipo, MAIOR_TITULO } from '../dominio/tipos.ts';
 import { banco, type FotoGuardada, type Resumo } from './banco.ts';
 
 export const fotosUsadas = (croqui: Croqui): string[] => [...new Set(doTipo(croqui.elementos, 'imagem').map((e) => e.imagem))];
@@ -63,7 +63,8 @@ export async function apagarCroqui(id: string): Promise<void> {
 export function proximoTitulo(titulo: string, existentes: readonly string[]): string {
   const numero = (t: string) => Number(/^\s*croqui\s*0*(\d+)/i.exec(t)?.[1] ?? 0);
   const proximo = String(Math.max(0, ...existentes.map(numero)) + 1).padStart(2, '0');
-  return /^\s*croqui\s*\d+/i.test(titulo) ? titulo.replace(/^\s*croqui\s*\d+/i, `Croqui ${proximo}`) : `Croqui ${proximo}: ${titulo}`;
+  const novo = /^\s*croqui\s*\d+/i.test(titulo) ? titulo.replace(/^\s*croqui\s*\d+/i, `Croqui ${proximo}`) : `Croqui ${proximo}: ${titulo}`;
+  return novo.slice(0, MAIOR_TITULO);
 }
 
 export async function duplicarCroqui(id: string): Promise<string | null> {
@@ -76,7 +77,13 @@ export async function duplicarCroqui(id: string): Promise<string | null> {
   return copia.id;
 }
 
-export const guardarFoto = async (foto: FotoGuardada): Promise<void> => void (await (await banco()).put('fotos', foto));
+/** A foto que já está guardada nunca é substituída: outro croqui pode estar usando. */
+export async function guardarFoto(foto: FotoGuardada): Promise<void> {
+  const db = await banco();
+  const tx = db.transaction('fotos', 'readwrite');
+  if ((await tx.store.getKey(foto.id)) === undefined) await tx.store.put(foto);
+  await tx.done;
+}
 export const lerFoto = async (id: string): Promise<FotoGuardada | undefined> => (await banco()).get('fotos', id);
 
 /** Pede ao navegador para não apagar os croquis por falta de espaço. Nem todos atendem. */

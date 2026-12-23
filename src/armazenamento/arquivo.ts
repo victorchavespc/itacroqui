@@ -1,6 +1,8 @@
 // Arquivo .croqui: um zip com croqui.json e a pasta imagens/. O backup de vários croquis usa uma pasta para
 // cada um dentro do mesmo arquivo.
-import { strFromU8, strToU8, unzip, zip, type Zippable } from 'fflate';
+// A compactação é a imediata (zipSync). A outra, da mesma biblioteca, usa um "worker" criado na hora, que a política
+// de segurança do site barra: com um croqui grande o arquivo nunca ficava pronto.
+import { strFromU8, strToU8, unzipSync, type Zippable, zipSync } from 'fflate';
 import { novoId } from '../dominio/croqui.ts';
 import { type Croqui, esquemaCroqui, VERSAO_DO_FORMATO } from '../dominio/tipos.ts';
 import type { FotoGuardada } from './banco.ts';
@@ -14,13 +16,10 @@ export class ArquivoInvalido extends Error {}
 
 const EXTENSAO: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png' };
 const TIPO: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png' };
-/** Um .croqui de verdade não chega perto disso; protege contra arquivo feito para travar o aparelho. */
-const MAIOR_CONTEUDO = 150 * 1024 * 1024;
+/** Protege contra arquivo feito para travar o aparelho: pequeno no disco e enorme depois de aberto. */
+const MAIOR_CONTEUDO = 500 * 1024 * 1024;
 
-const compactar = (arvore: Zippable): Promise<Uint8Array> =>
-  new Promise((pronto, falhou) => zip(arvore, { level: 6 }, (erro, dados) => (erro ? falhou(erro) : pronto(dados))));
-
-export async function criarArquivo(itens: readonly CroquiComFotos[]): Promise<Blob> {
+export function criarArquivo(itens: readonly CroquiComFotos[]): Blob {
   const arvore: Zippable = {};
   for (const [i, { croqui, fotos }] of itens.entries()) {
     const pasta = itens.length === 1 ? '' : `${String(i + 1).padStart(3, '0')}/`;
@@ -30,25 +29,23 @@ export async function criarArquivo(itens: readonly CroquiComFotos[]): Promise<Bl
       arvore[`${pasta}imagens/${f.id}.${EXTENSAO[f.tipo] ?? 'jpg'}`] = [new Uint8Array(f.bytes), { level: 0, comment: `${largura}x${altura}` }];
     }
   }
-  const bytes = await compactar(arvore);
-  return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' });
+  return new Blob([zipSync(arvore, { level: 6 }) as Uint8Array<ArrayBuffer>], { type: 'application/zip' });
 }
 
-function abrirZip(bytes: Uint8Array): Promise<Record<string, Uint8Array>> {
+function abrirZip(bytes: Uint8Array): Record<string, Uint8Array> {
   let total = 0;
-  return new Promise((pronto, falhou) =>
-    unzip(
-      bytes,
-      {
-        filter: (f) => {
-          total += f.originalSize;
-          if (total > MAIOR_CONTEUDO) return false;
-          return /(^|\/)(croqui\.json|imagens\/[\w-]+\.(jpg|png))$/.test(f.name);
-        },
+  try {
+    return unzipSync(bytes, {
+      filter: (f) => {
+        if (!/(^|\/)(croqui\.json|imagens\/[\w-]+\.(jpg|png))$/.test(f.name)) return false;
+        total += f.originalSize;
+        if (total > MAIOR_CONTEUDO) throw new ArquivoInvalido('Este arquivo é grande demais para abrir neste aparelho.');
+        return true;
       },
-      (erro, dados) => (erro ? falhou(new ArquivoInvalido('Este não é um arquivo .croqui.')) : pronto(dados)),
-    ),
-  );
+    });
+  } catch (erro) {
+    throw erro instanceof ArquivoInvalido ? erro : new ArquivoInvalido('Este não é um arquivo .croqui.');
+  }
 }
 
 /** Leva um croqui gravado por uma versão anterior até o formato atual. */
@@ -59,31 +56,43 @@ export function migrar(dados: unknown): unknown {
   return dados;
 }
 
-export async function lerArquivo(arquivo: Blob): Promise<CroquiComFotos[]> {
-  const conteudo = await abrirZip(new Uint8Array(await arquivo.arrayBuffer()));
-  const itens: CroquiComFotos[] = [];
-  for (const nome of Object.keys(conteudo).filter((n) => n.endsWith('croqui.json')).sort()) {
-    const pasta = nome.slice(0, -'croqui.json'.length);
-    let dados: unknown;
-    try {
-      dados = JSON.parse(strFromU8(conteudo[nome]!));
-    } catch {
-      throw new ArquivoInvalido('Este arquivo .croqui está danificado.');
-    }
-    const lido = esquemaCroqui.safeParse(migrar(dados));
-    if (!lido.success) {
-      console.warn(lido.error.issues);
-      throw new ArquivoInvalido('Este arquivo .croqui está danificado.');
-    }
-    const fotos: FotoGuardada[] = [];
-    for (const [caminho, bytes] of Object.entries(conteudo)) {
-      const m = caminho.startsWith(`${pasta}imagens/`) && /([\w-]+)\.(jpg|png)$/.exec(caminho);
-      if (m) fotos.push({ id: m[1]!, bytes: bytes.slice().buffer, tipo: TIPO[m[2]!]!, largura: 0, altura: 0 });
-    }
-    itens.push({ croqui: lido.data, fotos });
+function lerUm(conteudo: Record<string, Uint8Array>, nome: string): CroquiComFotos {
+  const pasta = nome.slice(0, -'croqui.json'.length);
+  let dados: unknown;
+  try {
+    dados = JSON.parse(strFromU8(conteudo[nome]!));
+  } catch {
+    throw new ArquivoInvalido('Este arquivo .croqui está danificado.');
   }
-  if (itens.length === 0) throw new ArquivoInvalido('Este não é um arquivo .croqui.');
-  return itens;
+  const lido = esquemaCroqui.safeParse(migrar(dados));
+  if (!lido.success) {
+    console.warn(lido.error.issues);
+    throw new ArquivoInvalido('Este arquivo .croqui está danificado.');
+  }
+  const fotos: FotoGuardada[] = [];
+  for (const [caminho, bytes] of Object.entries(conteudo)) {
+    const m = caminho.startsWith(`${pasta}imagens/`) && /([\w-]+)\.(jpg|png)$/.exec(caminho);
+    if (m) fotos.push({ id: m[1]!, bytes: bytes.slice().buffer, tipo: TIPO[m[2]!]!, largura: 0, altura: 0 });
+  }
+  return { croqui: lido.data, fotos };
+}
+
+/** Um croqui danificado não impede de recuperar os outros do mesmo backup: só entra na conta. */
+export async function lerArquivo(arquivo: Blob): Promise<{ itens: CroquiComFotos[]; danificados: number }> {
+  const conteudo = abrirZip(new Uint8Array(await arquivo.arrayBuffer()));
+  const nomes = Object.keys(conteudo).filter((n) => n.endsWith('croqui.json')).sort();
+  const itens: CroquiComFotos[] = [];
+  let defeito = new ArquivoInvalido('Este não é um arquivo .croqui.');
+  for (const nome of nomes) {
+    try {
+      itens.push(lerUm(conteudo, nome));
+    } catch (erro) {
+      if (!(erro instanceof ArquivoInvalido)) throw erro;
+      defeito = erro;
+    }
+  }
+  if (itens.length === 0) throw defeito;
+  return { itens, danificados: nomes.length - itens.length };
 }
 
 /** Croqui recebido entra como novo quando já existe outro com a mesma identificação: nada é substituído. */

@@ -1,5 +1,5 @@
 import { deflateSync } from 'node:zlib';
-import { baixar, botao, criarQuarto, elementos, expect, guardado, quando, terminar, test } from './apoio.ts';
+import { baixar, botao, criarQuarto, elementos, expect, guardado, guardar, noCelular, quando, terminar, test } from './apoio.ts';
 
 test('arquivo .croqui: salvar, apagar do aparelho e abrir de novo', async ({ page }) => {
   await criarQuarto(page, { moveis: true });
@@ -32,6 +32,46 @@ test('arquivo .croqui: salvar, apagar do aparelho e abrir de novo', async ({ pag
   await expect(page.locator('.mesa')).toBeVisible();
   await botao(page, 'Voltar para Meus croquis').click();
   await expect(page.getByRole('button', { name: /^Opções de/ })).toHaveCount(2);
+});
+
+test('croqui grande, com muito desenho à mão livre, também vira arquivo e abre de novo', async ({ page }) => {
+  await criarQuarto(page);
+  await quando(async () => (await guardado(page)).elementos.length > 0).toBe(true);
+  const pequeno = await guardado(page);
+  const pontos = Array.from({ length: 3000 }, (_, i) => ({ x: 1 + Math.sin(i / 7) * 0.7133331, y: 1 + Math.cos(i / 11) * 0.6123123 }));
+  const estilo = { livre: true, seta: 'nenhuma', cor: 'preto', espessura: 'media', tracejada: false, travado: false } as const;
+  const tracos = ['t1', 't2', 't3', 't4'].map((id) => ({ id, tipo: 'linha' as const, pontos, ...estilo }));
+  const grande = { ...pequeno, elementos: [...pequeno.elementos, ...tracos] };
+  await guardar(page, grande);
+  await page.reload();
+  await botao(page, 'Exportar').click();
+  const arquivo = await baixar(page, 'Salvar arquivo .croqui');
+  await botao(page, 'Voltar ao desenho').click();
+  await botao(page, 'Voltar para Meus croquis').click();
+  await page.getByLabel('Arquivo .croqui').setInputFiles({ name: arquivo.nome, mimeType: 'application/octet-stream', buffer: arquivo.bytes });
+  await expect(page.locator('.mesa')).toBeVisible();
+  expect((await guardado(page)).elementos).toEqual(grande.elementos);
+});
+
+test('no celular: sem o menu de compartilhar, o arquivo é baixado; desistindo, nada muda', async ({ page }) => {
+  test.skip(!noCelular(page), 'Só no celular.');
+  await page.addInitScript(() => {
+    navigator.canShare = () => true;
+    navigator.share = () => Promise.reject(new DOMException('', localStorage.getItem('resposta') ?? 'NotAllowedError'));
+  });
+  await criarQuarto(page);
+  await botao(page, 'Exportar').click();
+  expect((await baixar(page, 'Salvar arquivo .croqui')).nome).toBe('Croqui 01 - Planta baixa do quarto.croqui');
+  await expect(page.getByText('Arquivo .croqui salvo.')).toBeVisible();
+
+  await page.evaluate(() => localStorage.setItem('resposta', 'AbortError'));
+  await botao(page, 'Voltar ao desenho').click();
+  await botao(page, 'Voltar para Meus croquis').click();
+  await page.getByRole('button', { name: /^Opções de/ }).click();
+  await botao(page, 'Duplicar').click();
+  await expect(page.getByText('sem backup')).toHaveCount(1);
+  await botao(page, 'Salvar backup').click();
+  await expect(page.getByText('sem backup')).toHaveCount(1);
 });
 
 test('arquivo que não é .croqui é recusado com explicação', async ({ page }) => {
