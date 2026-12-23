@@ -35,6 +35,7 @@ export default defineConfig({
   base: './',
   plugins: [react(), politica],
   define: { __VERSAO__: JSON.stringify(versao()) },
-  build: { target: 'es2022', chunkSizeWarningLimit: 900 },
+  // iPhone com iOS 15.4 em diante.
+  build: { target: ['safari15.4', 'chrome100', 'firefox100'], chunkSizeWarningLimit: 900 },
   test: { include: ['testes/unidade/**/*.test.ts'], environment: 'node' },
 });

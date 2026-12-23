@@ -1,5 +1,5 @@
 // Tela do editor.
-import { type PointerEvent, useEffect } from 'react';
+import { useEffect } from 'react';
 import { CampoMedida } from '../comum/campos.tsx';
 import { Icone } from '../comum/Icone.tsx';
 import { ir, voltar } from '../comum/rota.ts';
@@ -117,13 +117,8 @@ export function Editor() {
   }, []);
 
   if (!croqui) return null;
-  // Tocar fora de um campo confirma o que foi digitado antes de qualquer outra coisa acontecer.
-  const confirmarCampo = (e: PointerEvent) => {
-    const ativo = document.activeElement;
-    if (ativo instanceof HTMLElement && ativo.matches('input, textarea') && !(e.target as Element).closest('.campo, .busca')) ativo.blur();
-  };
   return (
-    <div className="editor" onPointerDownCapture={confirmarCampo}>
+    <div className="editor">
       <Topo croqui={croqui} larga={larga} />
       <div className="miolo">
         {larga && <Barra larga />}

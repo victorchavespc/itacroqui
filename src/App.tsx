@@ -1,7 +1,8 @@
-import { Component, type ReactNode, useEffect, useState } from 'react';
+import { Component, type ReactNode, useEffect, useLayoutEffect, useState } from 'react';
 import { fotosUsadas, lerCroqui } from './armazenamento/croquis.ts';
 import { abrirFotos } from './armazenamento/fotos.ts';
 import { AvisoNaTela } from './comum/AvisoNaTela.tsx';
+import { avisar } from './comum/avisos.ts';
 import { ir, type Rota, useRota } from './comum/rota.ts';
 import { Editor } from './editor/Editor.tsx';
 import { abrirNoEditor, ler } from './editor/estado.ts';
@@ -91,6 +92,9 @@ class Protecao extends Component<{ children: ReactNode }, { falhou: boolean }> {
 
 export function App() {
   const rota = useRota();
+  // O recado de uma tela não acompanha a pessoa até a outra.
+  const endereco = JSON.stringify(rota);
+  useLayoutEffect(() => avisar(null), [endereco]);
   return (
     <Protecao>
       <Tela rota={rota} />

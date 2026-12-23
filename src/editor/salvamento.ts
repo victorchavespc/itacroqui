@@ -63,7 +63,10 @@ export function ligarSalvamento(): () => void {
   });
   // Ao trocar de aplicativo o celular pode encerrar a página sem aviso; por isso salva na hora.
   const sair = () => {
-    if (document.visibilityState === 'hidden' && pendente) void salvarAgora(false);
+    if (document.visibilityState !== 'hidden') return;
+    const campo = document.activeElement;
+    if (campo instanceof HTMLElement && campo.matches('input, textarea')) campo.blur();
+    if (pendente) void salvarAgora(false);
   };
   const fechar = () => void (pendente && salvarAgora(false));
   document.addEventListener('visibilitychange', sair);

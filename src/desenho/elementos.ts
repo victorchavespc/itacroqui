@@ -274,7 +274,7 @@ function desenharLinha(pincel: Pincel, e: Linha): void {
 
 /** Ponto do traço a uma certa distância da ponta: dá a direção da seta mesmo em traço à mão livre. */
 function vizinho(pontos: readonly Ponto[], lado: 'inicio' | 'fim', longe: number): Ponto {
-  const lista = lado === 'fim' ? pontos.toReversed() : pontos;
+  const lista = lado === 'fim' ? [...pontos].reverse() : pontos;
   return lista.find((p) => distancia(p, lista[0]!) >= longe) ?? lista.at(-1)!;
 }
 

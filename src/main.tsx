@@ -7,11 +7,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import { esperarConvite } from './comum/instalar.ts';
-import { acompanharTela } from './comum/tela.ts';
+import { acompanharTela, confirmarAoTocarFora } from './comum/tela.ts';
 import { carregarFontes } from './desenho/ambiente.ts';
 
 esperarConvite();
 acompanharTela();
+confirmarAoTocarFora();
 // O tamanho dos textos entra na conta da folha: as fontes precisam chegar antes do primeiro desenho.
 void carregarFontes().then(() =>
   createRoot(document.getElementById('raiz')!).render(

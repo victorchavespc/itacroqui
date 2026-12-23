@@ -9,6 +9,7 @@ import { dispensar, instalarAgora, useInstalar } from '../comum/instalar.ts';
 import { ir } from '../comum/rota.ts';
 import { ehIphone, instalado } from '../comum/tela.ts';
 import type { TipoDeCroqui } from '../dominio/tipos.ts';
+import { salvarAgora } from '../editor/salvamento.ts';
 import { abrirArquivo, salvarBackup } from './arquivos.ts';
 
 export const NOME_DO_TIPO: Record<TipoDeCroqui, string> = {
@@ -120,7 +121,8 @@ export function Inicio() {
   const arquivo = useRef<HTMLInputElement>(null);
 
   const atualizar = useCallback(() => {
-    listarCroquis().then(setCroquis, (erro: unknown) => {
+    // Quem acabou de sair do editor pode ainda ter uma mudança sendo guardada.
+    salvarAgora().then(listarCroquis).then(setCroquis, (erro: unknown) => {
       console.error(erro);
       setCroquis([]);
       avisar({ texto: 'Este navegador não deixa guardar croquis. Saia da navegação anônima ou use outro navegador.', erro: true });

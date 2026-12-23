@@ -72,7 +72,7 @@ export const paredesPorMedir = lembrar((croqui): Parede[] => {
       ...cotas.filter((c) => c.a.ancora && c.b.ancora && ids.has(c.a.ancora.id) && ids.has(c.b.ancora.id)).map((c) => direcao(c.a, c.b)),
     ];
     // A maior de cada direção é a que mais importa medir.
-    for (const v of grupo.toSorted((x, y) => comprimento(y) - comprimento(x))) {
+    for (const v of [...grupo].sort((x, y) => comprimento(y) - comprimento(x))) {
       if (medidas.some((d) => Math.abs(vetorial(d, sentido(v))) < PARALELAS)) continue;
       faltam.push(v);
       medidas.push(sentido(v));
@@ -136,8 +136,8 @@ export function textoDaMedida(medida: Medida, noDesenho: number, comEscala: bool
 export function notasDasMedidas(croqui: Croqui): string[] {
   const notas: string[] = [];
   if (temEscala(croqui) && mediveis(croqui).some((e) => e.medida.tipo === 'calculada' && aparece(croqui, e))) {
-    notas.push('≈ medida calculada pelo desenho, não aferida no local');
+    notas.push('≈ calculada pelo desenho, não aferida no local');
   }
-  fontesInformadas(croqui).forEach((fonte, i) => notas.push(`${'*'.repeat(i + 1)} medida informada, não aferida no local: ${fonte}`));
+  fontesInformadas(croqui).forEach((fonte, i) => notas.push(`${'*'.repeat(i + 1)} informada, não aferida no local: ${fonte}`));
   return notas;
 }

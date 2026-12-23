@@ -71,7 +71,7 @@ export function Camadas() {
   return (
     <>
       <ul className="lista">
-        {CAMADAS.toReversed().map((c) => {
+        {[...CAMADAS].reverse().map((c) => {
           const { visivel, travada } = croqui.camadas[c];
           return (
             <li key={c}>

@@ -91,14 +91,19 @@ export function miniaturaDoSimbolo(s: Simbolo): string {
 
 const semAcento = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-/** Busca sem depender de acento nem de maiúscula. */
+/** Busca sem depender de acento nem de maiúscula. Primeiro o que começa com o texto, depois o que o contém. */
 export function buscarSimbolos(lista: readonly Simbolo[], busca: string): Simbolo[] {
   const termos = semAcento(busca).split(/\s+/).filter(Boolean);
   if (termos.length === 0) return [...lista];
-  return lista.filter((s) => {
+  const achados = lista.filter((s) => {
     const texto = semAcento([s.nome, s.descricao ?? '', ...s.palavras].join(' '));
     return termos.every((t) => texto.includes(t));
   });
+  const ordem = (s: Simbolo) => {
+    const nome = semAcento(s.nome);
+    return nome.startsWith(termos[0]!) ? 0 : nome.includes(termos[0]!) ? 1 : 2;
+  };
+  return achados.sort((a, b) => ordem(a) - ordem(b));
 }
 
 export const descricaoPadrao = (s: Simbolo): string => s.descricao ?? s.nome;

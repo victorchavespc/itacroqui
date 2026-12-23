@@ -48,7 +48,7 @@ export function textoDaAjuda(e: EstadoDoEditor): string {
     case 'norte':
       return 'Puxe a bolinha para apontar o norte.';
     default:
-      return 'Arraste até o lugar certo. A bolinha de cima gira.';
+      return 'Arraste até o lugar certo. A bolinha com a seta gira.';
   }
 }
 

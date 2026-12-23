@@ -24,7 +24,7 @@ import {
   trocarParedes,
 } from '../dominio/croqui.ts';
 import { encaixarAbertura, encaixarObjeto, type PontoEncaixado } from '../dominio/encaixe.ts';
-import { distancia, mesmoPonto, type Ponto } from '../dominio/geometria.ts';
+import { distancia, mesmoPonto, type Ponto, soma } from '../dominio/geometria.ts';
 import { type Medivel, temEscala } from '../dominio/medidas.ts';
 import { escreverMedida } from '../dominio/numeros.ts';
 import { MARCADOR_MM, NORTE_MM, tamanhoDesenhado } from '../dominio/papel.ts';
@@ -92,12 +92,16 @@ function centroDaVista(): Ponto {
   return { x: dentro(c.x, folha.x, folha.largura), y: dentro(c.y, folha.y, folha.altura) };
 }
 
-/** O mais perto possível do ponto, sem cobrir o que já está desenhado. */
-function lugarLivre(croqui: Croqui, p: Ponto, o: { largura: number; altura: number } = { largura: 0, altura: 0 }): Ponto {
+/**
+ * O mais perto possível do ponto, sem cobrir o que já está desenhado. `numero` é onde fica o marcador do
+ * vestígio, contado a partir do objeto.
+ */
+function lugarLivre(croqui: Croqui, p: Ponto, o: { largura: number; altura: number } = { largura: 0, altura: 0 }, numero: Ponto | null = null): Ponto {
   const amb = ambienteDe(croqui);
-  // Folga em volta do objeto: o ideal é caber inteiro; se não der, ao menos o lado menor.
-  const raios = [Math.max(o.largura, o.altura) / 2, Math.min(o.largura, o.altura) / 2].map((r) => Math.max(5 * amb.mm, r));
-  const passo = Math.max(6 * amb.mm, raios[1]! * 0.6);
+  // O ideal é sobrar espaço para o dedo; depois, caber inteiro; se nem isso der, ao menos o lado menor.
+  const [maior, menor] = [Math.max(o.largura, o.altura) / 2, Math.min(o.largura, o.altura) / 2];
+  const raios = [Math.max(9 * amb.mm, maior), Math.max(5 * amb.mm, maior), Math.max(5 * amb.mm, menor)];
+  const passo = Math.max(6 * amb.mm, menor * 0.6);
   const { folha } = croqui;
   const perto = [p];
   for (let volta = 1; volta <= 6; volta++) {
@@ -108,13 +112,15 @@ function lugarLivre(croqui: Croqui, p: Ponto, o: { largura: number; altura: numb
   }
   const candidatos = perto.filter((q) => q.x > folha.x && q.y > folha.y && q.x < folha.x + folha.largura && q.y < folha.y + folha.altura);
   const estorvos = croqui.elementos.filter((e) => e.tipo !== 'imagem');
-  const folga = (q: Ponto) => Math.min(Infinity, ...estorvos.map((e) => ateOElemento(croqui, e, q, amb)));
+  const cabe = (q: Ponto, raio: number) =>
+    estorvos.every(
+      (e) => ateOElemento(croqui, e, q, amb) >= raio && (!numero || ateOElemento(croqui, e, soma(q, numero), amb) >= (MARCADOR_MM + 2) * amb.mm),
+    );
   // Sem espaço livre, ao menos não fica exatamente em cima de outro.
   const longeDosCentros = (q: Ponto) => estorvos.every((e) => !('x' in e) || distancia(e, q) >= passo * 0.9);
-  const folgas = candidatos.map(folga);
   for (const r of raios) {
-    const i = folgas.findIndex((f) => f >= r);
-    if (i >= 0) return candidatos[i]!;
+    const livre = candidatos.find((q) => cabe(q, r));
+    if (livre) return livre;
   }
   return candidatos.find(longeDosCentros) ?? p;
 }
@@ -178,12 +184,9 @@ export function colocarVestigio(s: Simbolo | null, onde?: Ponto): void {
   const amb = ambienteDe(croqui);
   const numero = proximoNumero(croqui.elementos);
   const base = { largura: s?.largura ?? 0.05, altura: s?.altura ?? 0.05 };
-  const p = onde ?? lugarLivre(croqui, centroDaVista(), base);
-  let marcadorMm = { dx: 0, dy: 0 };
-  if (s) {
-    const t = tamanhoDesenhado({ simbolo: s.id, ...base }, amb);
-    marcadorMm = { dx: t.largura / 2 / amb.mm + MARCADOR_MM + 1.4, dy: -Math.min(t.altura / 2 / amb.mm, 5) };
-  }
+  const t = tamanhoDesenhado({ simbolo: s?.id ?? null, ...base }, amb);
+  const marcadorMm = s ? { dx: t.largura / 2 / amb.mm + MARCADOR_MM + 1.4, dy: -Math.min(t.altura / 2 / amb.mm, 5) } : { dx: 0, dy: 0 };
+  const p = onde ?? lugarLivre(croqui, centroDaVista(), t, s ? { x: marcadorMm.dx * amb.mm, y: marcadorMm.dy * amb.mm } : null);
   const novo: Vestigio = {
     id: novoId(),
     tipo: 'vestigio',

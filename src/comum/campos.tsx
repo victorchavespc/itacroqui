@@ -1,6 +1,6 @@
 // Campos usados nos formulários. Tamanho de toque confortável e letra de 16 px, para o iPhone não aproximar
 // a tela quando o campo recebe o foco.
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { escreverCurto, escreverNumero, lerGraus, lerMedida, type MedidaLida } from '../dominio/numeros.ts';
 
 interface PropsDoCampo {
@@ -25,6 +25,8 @@ export function Campo({ rotulo, gravado, aoConfirmar, unidade, teclado = 'text',
   const campo = useRef<HTMLInputElement>(null);
   const editando = useRef(false);
   const id = useId();
+  const ultimo = useRef({ texto, gravado, aoConfirmar });
+  ultimo.current = { texto, gravado, aoConfirmar };
 
   useEffect(() => {
     if (!editando.current) setTexto(gravado);
@@ -41,6 +43,14 @@ export function Campo({ rotulo, gravado, aoConfirmar, unidade, teclado = 'text',
     }
     setErro(aoConfirmar(texto) || null);
   };
+  // Se a pessoa sai da tela sem confirmar, o que foi digitado vale do mesmo jeito.
+  useLayoutEffect(
+    () => () => {
+      const u = ultimo.current;
+      if (editando.current && u.texto.trim() !== u.gravado.trim()) u.aoConfirmar(u.texto);
+    },
+    [],
+  );
 
   return (
     <div className="campo">
@@ -201,8 +211,8 @@ export function CampoTexto({
     pendente.current = null;
     if (t !== null) mudar.current(t);
   };
-  // O formulário pode sumir no meio da digitação, quando a pessoa toca em outro objeto.
-  useEffect(() => () => gravar(), []);
+  // O formulário pode sumir no meio da digitação, quando a pessoa toca em outro objeto ou sai da tela.
+  useLayoutEffect(() => () => gravar(), []);
 
   return (
     <div className="campo">

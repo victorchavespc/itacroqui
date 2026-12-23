@@ -47,8 +47,8 @@ describe('calculada nunca passa por aferida', () => {
     expect(textoDaMedida(informada(4, 'planta do imóvel'), 4, true, fontes, 0.04)!.texto).toBe('4,00m*');
     expect(textoDaMedida(informada(3, 'manual'), 3, true, fontes, 0.04)!.texto).toBe('3,00m**');
     expect(notasDasMedidas(c)).toEqual([
-      '* medida informada, não aferida no local: planta do imóvel',
-      '** medida informada, não aferida no local: manual',
+      '* informada, não aferida no local: planta do imóvel',
+      '** informada, não aferida no local: manual',
     ]);
   });
 
@@ -57,7 +57,7 @@ describe('calculada nunca passa por aferida', () => {
   });
 
   it('a nota de medida calculada só entra quando há uma na imagem', () => {
-    const nota = '≈ medida calculada pelo desenho, não aferida no local';
+    const nota = '≈ calculada pelo desenho, não aferida no local';
     expect(notasDasMedidas(croquiCom([...medido(), cota('c', 0, 0, 1, 1)], { emEscala: true }))).toEqual([nota]);
     expect(notasDasMedidas(croquiCom([...medido(), cota('c', 0, 0, 1, 1)]))).toEqual([]);
     expect(notasDasMedidas(croquiCom(medido(), { emEscala: true }))).toEqual([]);

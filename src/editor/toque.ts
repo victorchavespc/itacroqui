@@ -68,7 +68,7 @@ export function elementoEm(croqui: Croqui, p: Ponto, tol: number, amb: Ambiente)
   const visiveis = CAMADAS.filter((c) => croqui.camadas[c].visivel && !croqui.camadas[c].travada).flatMap((c) =>
     croqui.elementos.filter((e) => CAMADA_DO_TIPO[e.tipo] === c),
   );
-  const deCima = visiveis.toReversed().map((e) => ({ e, d: ateOElemento(croqui, e, p, amb) }));
+  const deCima = [...visiveis].reverse().map((e) => ({ e, d: ateOElemento(croqui, e, p, amb) }));
   const maisPerto = (lista: typeof deCima, limite: number) =>
     lista.reduce<(typeof deCima)[number] | null>((m, x) => (x.d <= limite && (!m || x.d < m.d - 1e-9) ? x : m), null)?.e ?? null;
 

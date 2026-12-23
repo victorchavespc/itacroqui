@@ -1171,6 +1171,10 @@ dialog h2 {
   max-height: 74%;
 }
 
+.teclado .gaveta-simbolos {
+  height: 74%;
+}
+
 /* ------------------------------------------------------------ tela larga: igual a CONSULTA_LARGA */
 
 @media (min-width: 900px), (min-width: 640px) and (max-height: 480px) {

@@ -197,7 +197,9 @@ function etiqueta(ctx: Ctx, p: Ponto, texto: string): void {
   ctx.font = 'italic 500 15px Barlow, sans-serif';
   const l = ctx.measureText(texto).width + 16;
   ctx.beginPath();
-  ctx.roundRect(p.x - l / 2, p.y - 13, l, 26, 13);
+  ctx.arc(p.x - l / 2 + 13, p.y, 13, Math.PI / 2, -Math.PI / 2);
+  ctx.arc(p.x + l / 2 - 13, p.y, 13, -Math.PI / 2, Math.PI / 2);
+  ctx.closePath();
   ctx.fillStyle = AZUL;
   ctx.fill();
   ctx.fillStyle = '#fff';

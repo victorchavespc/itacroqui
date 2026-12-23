@@ -21,6 +21,15 @@ export function acompanharTela(): void {
   addEventListener('focusout', () => setTimeout(medir, 60));
 }
 
+/** Tocar fora de um campo confirma o que foi digitado antes de qualquer outra coisa acontecer. */
+export function confirmarAoTocarFora(): void {
+  const confirmar = (e: PointerEvent) => {
+    const ativo = document.activeElement;
+    if (ativo instanceof HTMLElement && ativo.matches('input, textarea') && !(e.target as Element).closest('.campo, .busca')) ativo.blur();
+  };
+  document.addEventListener('pointerdown', confirmar, { capture: true });
+}
+
 const consulta = matchMedia(CONSULTA_LARGA);
 const observar = (ouvinte: () => void) => {
   consulta.addEventListener('change', ouvinte);

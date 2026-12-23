@@ -57,6 +57,10 @@ describe('busca', () => {
     expect(nomes('MUNIÇÃO')).toEqual(expect.arrayContaining(['estojo', 'projetil', 'cartucho']));
     expect(nomes('xyz')).toEqual([]);
   });
+  it('mostra primeiro o que começa com o que foi digitado', () => {
+    expect(nomes('cade')[0]).toBe('cadeira');
+    expect(nomes('mesa')[0]).toBe('mesa-de-centro');
+  });
 });
 
 describe('leitura de SVG', () => {
