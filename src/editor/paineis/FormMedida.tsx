@@ -81,13 +81,15 @@ export function FormMedida({ croqui, e }: { croqui: Croqui; e: Medivel }) {
   );
 }
 
+const aparecer = (aviso: HTMLElement | null) => aviso?.scrollIntoView({ block: 'nearest' });
+
 /** O número digitado não muda sozinho: quem se ajusta é o desenho, se o Perito quiser. */
 function Diferenca({ croqui, e, mm, noDesenho }: { croqui: Croqui; e: Medivel; mm: number; noDesenho: number }) {
   const { medida } = e;
   if (medida.tipo === 'calculada' || !croqui.emEscala || confere(medida.valor, noDesenho, mm)) return null;
   const ajustado = desenhoComMedida(croqui, e);
   return (
-    <div className="caixa alerta" role="status">
+    <div className="caixa alerta" role="status" ref={aparecer}>
       <Icone nome="alerta" />
       <div>
         <p>

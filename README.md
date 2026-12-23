@@ -23,8 +23,9 @@ Requer Node 22 ou mais novo.
 
 ```
 npm install
-npm run dev
-npm run verificar
+npm run dev         # abre o site em desenvolvimento
+npm run verificar   # confere o código e os cálculos
+npm run e2e         # monta croquis no navegador
 ```
 
 As decisões do projeto estão em [`CLAUDE.md`](CLAUDE.md).

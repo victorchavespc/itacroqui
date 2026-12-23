@@ -165,7 +165,6 @@ export function Inicio() {
             void abrir(f);
           }}
         />
-        {croquis && <Instalar jaTem={croquis.length > 0} />}
         {pendentes.length > 0 && (
           <div className="caixa amarela">
             <Icone nome="salvar" />
@@ -206,6 +205,7 @@ export function Inicio() {
             </ul>
           </section>
         )}
+        {croquis && <Instalar jaTem={croquis.length > 0} />}
         {croquis?.length === 0 && <p className="nota">Escolha um cômodo pronto, digite as medidas e coloque os vestígios. O croqui sai pronto para o Word.</p>}
         <footer>Versão {__VERSAO__}</footer>
       </div>

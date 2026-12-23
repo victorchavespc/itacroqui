@@ -14,6 +14,7 @@ test('medida que não bate tira a escala até ser resolvida, e o número digitad
   await campo.fill('1,50');
   await campo.press('Enter');
   await expect(page.getByText('Não bate com o desenho')).toBeVisible();
+  await expect(botao(page, 'Ajustar o desenho para 1,50m')).toBeInViewport({ ratio: 1 });
   await terminar(page);
   await expect(page.getByText('Uma medida digitada não bate com o desenho. A barra de escala saiu.')).toBeVisible();
 

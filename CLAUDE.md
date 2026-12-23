@@ -27,6 +27,9 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
 
 **Escala e medidas**
 - Cômodo pronto sem as medidas reais digitadas sai "sem escala".
+- Para ter escala, **cada cômodo** precisa de uma medida digitada em cada direção. A medida de um cômodo não
+  vale para o cômodo ao lado. Divisória (uma parede só, apoiada em outras) não precisa.
+- Quem desenha as paredes à mão confirma a escala no aviso "Pôr o croqui em escala?".
 - São três origens de medida: **aferida** (medida no local e digitada), **informada** (digitada, mas
   vinda de planta, fabricante ou terceiro; exige a fonte, que vai para a legenda) e **calculada**
   (tirada do desenho).
@@ -34,6 +37,8 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
   rodapé; calculada em linha tracejada, itálico e `≈`. As diferenças valem em preto e branco.
 - Medida aferida ou informada que não bate com o desenho além da tolerância (2% ou 1 mm na imagem,
   o que for maior) tira a barra de escala até ser resolvida.
+- Informada sem fonte sai como "fonte a indicar". Medida sem valor aparece só no editor, nunca na imagem.
+- Corrigir a medida de um cômodo leva o cômodo encostado inteiro, sem mudar o tamanho dele.
 - A medida digitada na parede é a **interna**, a que a trena mede. A espessura cresce para fora.
 - Formato: vírgula decimal e unidade junto do número (`4,20m`).
 - Foto em perspectiva não pode ser calibrada por dois pontos: fica sem escala.
@@ -67,6 +72,12 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
 - Com um objeto selecionado, a barra de ferramentas dá lugar às ações dele.
 - Uma linha de ajuda acima da barra diz sempre o próximo passo.
 
+**Técnica**
+- iPhone com iOS 15.4 em diante. O `tsconfig.json` acusa métodos de lista mais novos (`toSorted`, `findLast`),
+  mas não acusa `ctx.roundRect` nem `structuredClone`: não usar.
+- O site publicado leva uma política de segurança (em `vite.config.ts`) que barra qualquer endereço de fora e
+  proíbe `eval`. Em desenvolvimento ela não existe: conferir no site pronto (`npm run e2e` já faz isso).
+
 ## Fases
 
 1. Editor, local interno, vestígios, cotas, salvar, PNG. **(em andamento)**
@@ -86,7 +97,9 @@ site com um roteiro curto de teste e **parar** para o dono testar.
 - `src/armazenamento`: IndexedDB, arquivo `.croqui` e fotos.
 - `src/exportacao`: PNG com 300 dpi, copiar, baixar, compartilhar.
 - `src/editor`: palco, ferramentas, gestos e painéis.
+- `src/comum`: campos, ícones, avisos, endereço das telas e tamanho da tela.
 - `src/telas`: início, novo croqui, exportar.
+- `testes/e2e`: croquis montados no navegador. Um ponto do desenho é achado na tela por `data-origem`, em `.mesa`.
 - `biblioteca`: símbolos e cômodos prontos, embutidos no site na publicação (nenhum símbolo é buscado
   depois, então nenhum falta na imagem por causa da internet). Como incluir: `biblioteca/LEIA-ME.md`.
 
