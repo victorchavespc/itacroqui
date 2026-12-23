@@ -1,0 +1,110 @@
+// Regras de apresentação das medidas. É aqui que se garante que uma medida calculada nunca aparece como
+// aferida e que um croqui sem calibração não mostra número tirado do desenho.
+import { metrosPorMm } from './escala.ts';
+import { distancia } from './geometria.ts';
+import { escreverMedida } from './numeros.ts';
+import { comprimento } from './paredes.ts';
+import { type Cota, type Croqui, doTipo, type Medida, type Parede, visivel } from './tipos.ts';
+
+export type Medivel = Parede | Cota;
+
+/** O croqui nunca é alterado, só substituído; então cada resposta vale enquanto ele existir. */
+function lembrar<T>(calcular: (croqui: Croqui) => T): (croqui: Croqui) => T {
+  const respostas = new WeakMap<Croqui, { valor: T }>();
+  return (croqui) => {
+    let r = respostas.get(croqui);
+    if (!r) respostas.set(croqui, (r = { valor: calcular(croqui) }));
+    return r.valor;
+  };
+}
+
+/** Distância entre os pontos no desenho, em metros. */
+export const medidaNoDesenho = (e: Medivel): number => (e.tipo === 'parede' ? comprimento(e) : distancia(e.a, e.b));
+
+/** Uma diferença de até 2% ou de 1 mm na imagem, o que for maior, não é visível nem relevante. */
+export const tolerancia = (valor: number, mm: number): number => Math.max(valor * 0.02, mm);
+
+export const confere = (valor: number, noDesenho: number, mm: number): boolean =>
+  Math.abs(valor - noDesenho) <= tolerancia(valor, mm) + 1e-9;
+
+export interface Divergencia {
+  elemento: Medivel;
+  digitada: number;
+  noDesenho: number;
+}
+
+export const mediveis = (croqui: Croqui): Medivel[] => [...doTipo(croqui.elementos, 'parede'), ...doTipo(croqui.elementos, 'cota')];
+
+/** Medidas digitadas que não batem com o desenho. */
+export const divergencias = lembrar((croqui): Divergencia[] => {
+  const mm = metrosPorMm(croqui.folha);
+  return mediveis(croqui).flatMap((elemento) => {
+    if (elemento.medida.tipo === 'calculada') return [];
+    const noDesenho = medidaNoDesenho(elemento);
+    const digitada = elemento.medida.valor;
+    return confere(digitada, noDesenho, mm) ? [] : [{ elemento, digitada, noDesenho }];
+  });
+});
+
+export const temMedidaDigitada = (croqui: Croqui): boolean => mediveis(croqui).some((e) => e.medida.tipo !== 'calculada');
+
+/** Há foto ou planta ainda não calibrada? A calibração chega na fase 2; até lá, imagem é sempre ilustrativa. */
+export const temImagemSemCalibrar = (croqui: Croqui): boolean => croqui.elementos.some((e) => e.tipo === 'imagem');
+
+export type MotivoSemEscala = 'nao-declarada' | 'sem-medida' | 'imagem' | 'divergencia';
+
+/** Por que o croqui não pode ter barra de escala. Vazio quando pode. */
+export const motivosSemEscala = lembrar((croqui): MotivoSemEscala[] => {
+  const motivos: MotivoSemEscala[] = [];
+  if (temImagemSemCalibrar(croqui)) motivos.push('imagem');
+  if (!temMedidaDigitada(croqui)) motivos.push('sem-medida');
+  if (divergencias(croqui).length > 0) motivos.push('divergencia');
+  if (!croqui.emEscala) motivos.push('nao-declarada');
+  return motivos;
+});
+
+/** A barra de escala e as medidas calculadas só existem quando isto é verdadeiro. */
+export const temEscala = (croqui: Croqui): boolean => motivosSemEscala(croqui).length === 0;
+
+/** Fontes das medidas informadas, na ordem em que aparecem. A primeira leva *, a segunda **, e assim por diante. */
+export const fontesInformadas = lembrar((croqui): string[] => {
+  const fontes: string[] = [];
+  for (const e of mediveis(croqui)) {
+    if (e.medida.tipo !== 'informada' || !aparece(croqui, e)) continue;
+    if (!fontes.includes(e.medida.fonte)) fontes.push(e.medida.fonte);
+  }
+  return fontes;
+});
+
+const aparece = (croqui: Croqui, e: Medivel): boolean => (e.tipo === 'parede' ? e.mostrarMedida : true) && visivel(croqui, e);
+
+export interface TextoDaMedida {
+  texto: string;
+  /** Calculada sai em itálico e linha tracejada. */
+  calculada: boolean;
+}
+
+/** Casas decimais de uma medida calculada: centímetros num cômodo, decímetros numa via. */
+export const casasDaCalculada = (mm: number): number => (mm > 0.35 ? 1 : 2);
+
+/** Como a medida aparece na folha. Null quando ela não pode aparecer. */
+export function textoDaMedida(medida: Medida, noDesenho: number, comEscala: boolean, fontes: readonly string[], mm: number): TextoDaMedida | null {
+  switch (medida.tipo) {
+    case 'aferida':
+      return { texto: escreverMedida(medida.valor, medida.casas), calculada: false };
+    case 'informada':
+      return { texto: escreverMedida(medida.valor, medida.casas) + '*'.repeat(fontes.indexOf(medida.fonte) + 1), calculada: false };
+    case 'calculada':
+      return comEscala ? { texto: `≈${escreverMedida(noDesenho, casasDaCalculada(mm))}`, calculada: true } : null;
+  }
+}
+
+/** Notas do rodapé que explicam os sinais usados nas medidas. */
+export function notasDasMedidas(croqui: Croqui): string[] {
+  const notas: string[] = [];
+  if (temEscala(croqui) && mediveis(croqui).some((e) => e.medida.tipo === 'calculada' && aparece(croqui, e))) {
+    notas.push('≈ medida calculada pelo desenho, não aferida no local');
+  }
+  fontesInformadas(croqui).forEach((fonte, i) => notas.push(`${'*'.repeat(i + 1)} medida informada, não aferida no local: ${fonte}`));
+  return notas;
+}
