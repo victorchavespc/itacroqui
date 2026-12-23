@@ -5,12 +5,12 @@ import { ambienteDe } from '../desenho/ambiente.ts';
 import { contornoDoElemento } from '../desenho/elementos.ts';
 import { medirFolha } from '../desenho/folha.ts';
 import { LARGURA, POR_MM } from '../desenho/pincel.ts';
-import { achar, inserir } from '../dominio/croqui.ts';
+import { achar, criarParede, inserir } from '../dominio/croqui.ts';
 import type { PontoEncaixado } from '../dominio/encaixe.ts';
 import { distancia, meio, type Ponto, soma, sub, vezes } from '../dominio/geometria.ts';
 import { paredesPorMedir } from '../dominio/medidas.ts';
 import { type Croqui, type Elemento, type Parede, podeMexer } from '../dominio/tipos.ts';
-import { avisarParedeMedida, criarDesenho, criarMedida, criarParede, selecionar } from './acoes.ts';
+import { avisarParedeMedida, criarDesenho, criarMedida, selecionar } from './acoes.ts';
 import { type Alca, alcasDe } from './alcas.ts';
 import { arrastarAlca, arrastarElementos, type Condicoes, encaixarOuSoltar, type Passo } from './arrasto.ts';
 import { croquiAtual, ensaiar, gravar, ler, mudar, pararVista, verTudo } from './estado.ts';
@@ -341,7 +341,7 @@ export class Gestos {
     }
     const croqui = croquiAtual();
     if (ferramenta === 'parede') {
-      const r = criarParede(croqui, inicio, fim);
+      const r = criarParede(croqui, inicio.ponto, fim.ponto);
       const seguinte: PontoEncaixado = { ponto: r.parede.b, ancora: { id: r.parede.id, ponto: 'b' }, tipo: 'ponto', guias: [] };
       if (!r.fechou) gravar(r.croqui, { inicio: seguinte, ultimaParede: r.parede.id });
       else {

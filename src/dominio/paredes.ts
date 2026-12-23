@@ -17,6 +17,8 @@ import {
 } from './geometria.ts';
 import type { Abertura, Medida, Parede } from './tipos.ts';
 
+export const ESPESSURA_PADRAO = 0.15;
+
 export const comprimento = (w: Parede): number => distancia(w.a, w.b);
 export const sentido = (w: Parede): Ponto => direcao(w.a, w.b);
 /** Direção para onde a espessura cresce. */
@@ -244,40 +246,107 @@ export function paredesGiraveis(paredes: readonly Parede[], ids: readonly string
   return new Set(podem.map((w) => w.id));
 }
 
-/** Se a parede fecha uma volta com outras, devolve os cantos na ordem e as paredes da volta. */
+interface Passo {
+  id: string;
+  /** Canto por onde se chega à parede e canto por onde se sai dela. */
+  entrada: Ponto;
+  saida: Ponto;
+  antes: Passo | null;
+}
+
+/**
+ * Se a parede fecha uma volta com outras, devolve os cantos na ordem e as paredes da volta. Quando há mais de uma
+ * volta possível, como em dois cômodos que dividem uma parede, vale a que tem menos paredes.
+ */
 export function voltaFechada(paredes: readonly Parede[], id: string): { cantos: Ponto[]; ids: string[] } | null {
   const inicio = paredes.find((w) => w.id === id);
   if (!inicio) return null;
-  const cantos = [inicio.a];
-  const ids = [id];
-  let atual = inicio;
-  let ponta = inicio.b;
-  while (!mesmoPonto(ponta, inicio.a)) {
-    if (ids.length > paredes.length) return null;
-    const p = ponta;
-    const seguintes = paredes.filter((w) => !ids.includes(w.id) && (mesmoPonto(w.a, p) || mesmoPonto(w.b, p)));
-    // Com mais de uma saída, segue a que dobra mais para dentro; basta para cômodos comuns.
-    const proxima = seguintes[0];
-    if (!proxima || proxima.id === atual.id) return null;
-    cantos.push(p);
-    ids.push(proxima.id);
-    ponta = mesmoPonto(proxima.a, p) ? proxima.b : proxima.a;
-    atual = proxima;
+  const fila: Passo[] = [{ id, entrada: inicio.a, saida: inicio.b, antes: null }];
+  const vistas = new Set([id]);
+  for (const passo of fila) {
+    for (const w of paredes) {
+      const pelaA = mesmoPonto(w.a, passo.saida);
+      if (vistas.has(w.id) || (!pelaA && !mesmoPonto(w.b, passo.saida))) continue;
+      const saida = pelaA ? w.b : w.a;
+      const chegou = mesmoPonto(saida, inicio.a);
+      // Duas paredes uma em cima da outra não fecham cômodo.
+      if (chegou && !passo.antes) continue;
+      vistas.add(w.id);
+      const proximo: Passo = { id: w.id, entrada: passo.saida, saida, antes: passo };
+      fila.push(proximo);
+      if (!chegou) continue;
+      const volta: Passo[] = [];
+      for (let p: Passo | null = proximo; p; p = p.antes) volta.unshift(p);
+      return { cantos: volta.map((p) => p.entrada), ids: volta.map((p) => p.id) };
+    }
   }
-  return ids.length >= 3 ? { cantos, ids } : null;
+  return null;
 }
 
-/** Quando a última parede fecha o cômodo, vira a espessura de todas para o lado de fora. */
+/**
+ * Quando a última parede fecha o cômodo, vira a espessura para o lado de fora. A parede dividida com um cômodo
+ * que já estava fechado fica como está.
+ */
 export function espessuraParaFora(paredes: readonly Parede[], id: string): Parede[] {
   const volta = voltaFechada(paredes, id);
   if (!volta) return [...paredes];
+  const antes = paredes.filter((w) => w.id !== id);
   const horario = areaComSinal(volta.cantos) > 0;
   return paredes.map((w) => {
     const i = volta.ids.indexOf(w.id);
-    if (i < 0) return w;
+    if (i < 0 || voltaFechada(antes, w.id)) return w;
     const segueAVolta = mesmoPonto(w.a, volta.cantos[i]!);
     return { ...w, lado: segueAVolta === horario ? 1 : -1 };
   });
+}
+
+/** Onde o ponto está em relação à parede: ao longo dela (0 a 1) e atravessando a espessura, em metros. */
+function naParede(w: Parede, p: Ponto): { t: number; altura: number; encostado: boolean } {
+  const { t } = projetar(p, w.a, w.b);
+  const altura = escalar(sub(p, w.a), paraFora(w));
+  return { t, altura, encostado: t > -1e-6 && t < 1 + 1e-6 && altura > -0.002 && altura < w.espessura + 0.002 };
+}
+
+/**
+ * Pontas de uma parede desenhada de um cômodo fechado para fora dele: vão para a face de fora. Se ficassem no canto
+ * de dentro, a medida digitada incluiria a espessura da parede em comum, que a trena não mede.
+ */
+export function pontasPorFora(paredes: readonly Parede[], a: Ponto, b: Ponto): [Ponto, Ponto] {
+  const sair = (ponta: Ponto, outra: Ponto): number => {
+    const d = direcao(ponta, outra);
+    const recuos = paredes.flatMap((w) => {
+      const rumo = escalar(d, paraFora(w));
+      const { altura, encostado } = naParede(w, ponta);
+      return rumo > 0.3 && encostado && voltaFechada(paredes, w.id) ? [(w.espessura - altura) / rumo] : [];
+    });
+    return Math.max(0, ...recuos);
+  };
+  const [ra, rb] = [sair(a, b), sair(b, a)];
+  // Curta demais para atravessar a parede: fica como foi desenhada.
+  if (ra + rb > distancia(a, b) - 0.01) return [a, b];
+  return [soma(a, vezes(direcao(a, b), ra)), soma(b, vezes(direcao(b, a), rb))];
+}
+
+/**
+ * Quem desenha um cômodo encostado em outro termina na mesma parede em que começou: o quarto lado já existe.
+ * Devolve esse lado, desenhado sobre a parede que está lá, como nos cômodos prontos. Assim o cômodo novo fica
+ * fechado e tem as próprias medidas.
+ */
+export function ladoEmComum(paredes: readonly Parede[], id: string): Pick<Parede, 'a' | 'b' | 'espessura' | 'lado'> | null {
+  const trecho = paredesEmSequencia(paredes, id);
+  const pontas = trecho.flatMap((w) => [w.a, w.b]);
+  const livres = pontas.filter((p) => pontas.filter((q) => mesmoPonto(p, q)).length === 1);
+  if (trecho.length < 2 || livres.length !== 2) return null;
+  const [b, a] = livres as [Ponto, Ponto];
+  for (const w of paredes) {
+    const [pa, pb] = [naParede(w, a), naParede(w, b)];
+    if (trecho.includes(w) || !pa.encostado || !pb.encostado) continue;
+    const face = [0, w.espessura].find((h) => Math.abs(pa.altura - h) < 0.002 && Math.abs(pb.altura - h) < 0.002);
+    if (face === undefined) continue;
+    const paraDentroDela = vezes(paraFora(w), face === 0 ? 1 : -1);
+    return { a, b, espessura: w.espessura, lado: escalar(esquerda(direcao(a, b)), paraDentroDela) > 0 ? 1 : -1 };
+  }
+  return null;
 }
 
 /** Ponto da face interna a uma distância do ponto a. */

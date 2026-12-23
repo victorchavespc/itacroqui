@@ -11,6 +11,7 @@ import {
   distancia,
   distanciaAoSegmento,
   girar,
+  mesmoPonto,
   normalizarGraus,
   type Ponto,
   soma,
@@ -20,7 +21,19 @@ import {
 } from './geometria.ts';
 import { medidaNoDesenho } from './medidas.ts';
 import type { Ambiente } from './papel.ts';
-import { acompanharAberturas, definirComprimento, moverParedes, paredesGiraveis, paredesLigadas, prenderNaParede, voltaFechada } from './paredes.ts';
+import {
+  acompanharAberturas,
+  definirComprimento,
+  ESPESSURA_PADRAO,
+  espessuraParaFora,
+  ladoEmComum,
+  moverParedes,
+  paredesGiraveis,
+  paredesLigadas,
+  pontasPorFora,
+  prenderNaParede,
+  voltaFechada,
+} from './paredes.ts';
 import {
   type Cota,
   type Croqui,
@@ -40,6 +53,7 @@ export function novoId(): string {
   return Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('');
 }
 
+const CALCULADA: Medida = { tipo: 'calculada' };
 const CAMADA_ABERTA = { visivel: true, travada: false };
 
 export function criarCroqui(tipo: TipoDeCroqui, titulo: string): Croqui {
@@ -92,13 +106,32 @@ export function trocar<T extends Elemento>(croqui: Croqui, id: string, mudar: (e
 
 export const inserir = (croqui: Croqui, novos: readonly Elemento[]): Croqui => ({ ...croqui, elementos: [...croqui.elementos, ...novos] });
 
-function trocarParedes(croqui: Croqui, paredes: readonly Parede[]): Croqui {
+export function trocarParedes(croqui: Croqui, paredes: readonly Parede[]): Croqui {
   const antes = doTipo(croqui.elementos, 'parede');
   const novas = new Map<string, Elemento>(paredes.map((w) => [w.id, w]));
   for (const o of acompanharAberturas(doTipo(croqui.elementos, 'abertura'), antes, paredes)) novas.set(o.id, o);
   return { ...croqui, elementos: croqui.elementos.map((e) => novas.get(e.id) ?? e) };
 }
-export { trocarParedes };
+
+/** A parede que sai de um ponto e vai até outro, ainda fora do croqui. */
+export function novaParede(paredes: readonly Parede[], de: Ponto, ate: Ponto): Parede {
+  const [a, b] = pontasPorFora(paredes, de, ate);
+  // Continua a mesma face quando a parede nasce na ponta de outra.
+  const anterior = paredes.find((w) => mesmoPonto(w.b, de));
+  const [espessura, lado] = [anterior?.espessura ?? ESPESSURA_PADRAO, anterior?.lado ?? 1];
+  return { id: novoId(), tipo: 'parede', a, b, espessura, lado, medida: CALCULADA, mostrarMedida: false, travado: false };
+}
+
+/** Desenha uma parede de um ponto a outro. Quando ela fecha um cômodo, acerta a espessura de todas. */
+export function criarParede(croqui: Croqui, de: Ponto, ate: Ponto): { croqui: Croqui; parede: Parede; fechou: boolean } {
+  const paredes = doTipo(croqui.elementos, 'parede');
+  const parede = novaParede(paredes, de, ate);
+  const comum = ladoEmComum([...paredes, parede], parede.id);
+  const com = inserir(croqui, comum ? [parede, { ...parede, ...comum, id: novoId() }] : [parede]);
+  const todas = doTipo(com.elementos, 'parede');
+  const fechou = voltaFechada(todas, parede.id) !== null;
+  return { croqui: fechou ? trocarParedes(com, espessuraParaFora(todas, parede.id)) : com, parede, fechou };
+}
 
 /** Apaga elementos e o que não existe sem eles: portas da parede apagada e cotas presas ao que sumiu. */
 export function remover(croqui: Croqui, ids: readonly string[]): Croqui {
@@ -174,6 +207,7 @@ export function girarElementos(croqui: Croqui, ids: readonly string[], graus: nu
   };
 }
 
+/** Copia os elementos. A medida digitada não vai junto: ela vale para o que foi medido no local, e não para a cópia. */
 export function duplicar(croqui: Croqui, ids: readonly string[], d: Ponto): { croqui: Croqui; novos: string[] } {
   const paredes = new Set(croqui.elementos.filter((e) => e.tipo === 'parede' && ids.includes(e.id)).map((e) => e.id));
   const alvos = croqui.elementos.filter((e) => ids.includes(e.id) || (e.tipo === 'abertura' && paredes.has(e.parede)));
@@ -184,7 +218,7 @@ export function duplicar(croqui: Croqui, ids: readonly string[], d: Ponto): { cr
     const id = novoPara.get(e.id)!;
     const grupo = e.grupo ? (grupoPara.get(e.grupo) ?? grupoPara.set(e.grupo, novoId()).get(e.grupo)!) : undefined;
     const base = { ...e, id, travado: false, ...(grupo ? { grupo } : {}) };
-    if (base.tipo === 'parede') return [{ ...base, a: soma(base.a, d), b: soma(base.b, d) }];
+    if (base.tipo === 'parede') return [{ ...base, medida: CALCULADA, mostrarMedida: false, a: soma(base.a, d), b: soma(base.b, d) }];
     if (base.tipo === 'abertura') {
       const mesma = novoPara.get(base.parede);
       if (mesma) return [{ ...base, parede: mesma }];
@@ -199,7 +233,7 @@ export function duplicar(croqui: Croqui, ids: readonly string[], d: Ponto): { cr
         const alvo = p.ancora && novoPara.get(p.ancora.id);
         return alvo ? { ...p, ancora: { id: alvo, ponto: p.ancora!.ponto } } : { x: p.x + d.x, y: p.y + d.y };
       };
-      return [{ ...base, a: ponta(base.a), b: ponta(base.b) }];
+      return [{ ...base, medida: CALCULADA, a: ponta(base.a), b: ponta(base.b) }];
     }
     if (base.tipo === 'vestigio') return [moverUm({ ...base, numero: numero++ }, d)];
     return [moverUm(base, d)];

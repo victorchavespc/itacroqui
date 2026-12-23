@@ -3,13 +3,12 @@
 import { ambienteDe } from '../desenho/ambiente.ts';
 import { contornoDoElemento } from '../desenho/elementos.ts';
 import { desenharFolha } from '../desenho/folha.ts';
-import { achar } from '../dominio/croqui.ts';
+import { achar, novaParede } from '../dominio/croqui.ts';
 import { type Caixa, caixaDosPontos, distancia, meio, type Ponto, soma, vezes } from '../dominio/geometria.ts';
 import { casasDaCalculada, temEscala } from '../dominio/medidas.ts';
 import { escreverMedida } from '../dominio/numeros.ts';
 import { desenhoDaCota } from '../dominio/papel.ts';
-import { corpoDaParede } from '../dominio/paredes.ts';
-import { ESPESSURA_PADRAO } from '../dominio/bases.ts';
+import { comprimento, corpoDaParede } from '../dominio/paredes.ts';
 import { type Croqui, doTipo, type Elemento, podeMexer } from '../dominio/tipos.ts';
 import { type Alca, alcasDe } from './alcas.ts';
 import { croquiVisivel, type EstadoDoEditor } from './estado.ts';
@@ -157,20 +156,9 @@ function desenharPrevia(ctx: Ctx, e: EstadoDoEditor, croqui: Croqui, P: (m: Pont
   const a = inicio?.ponto;
   const b = alvo?.ponto;
   if (a && b && distancia(a, b) > 1e-6) {
-    if (ferramenta === 'parede') {
-      const anterior = doTipo(croqui.elementos, 'parede').find((w) => w.id === inicio.ancora?.id);
-      const corpo = corpoDaParede({
-        id: '',
-        tipo: 'parede',
-        a,
-        b,
-        espessura: anterior?.espessura ?? ESPESSURA_PADRAO,
-        lado: anterior?.lado ?? 1,
-        medida: { tipo: 'calculada' },
-        mostrarMedida: false,
-        travado: false,
-      });
-      poligono(ctx, corpo.map(P));
+    const parede = ferramenta === 'parede' ? novaParede(doTipo(croqui.elementos, 'parede'), a, b) : null;
+    if (parede) {
+      poligono(ctx, corpoDaParede(parede).map(P));
       ctx.fillStyle = 'rgba(10,87,214,.35)';
       ctx.fill();
       tracar(ctx, 1.6, AZUL);
@@ -185,8 +173,8 @@ function desenharPrevia(ctx: Ctx, e: EstadoDoEditor, croqui: Croqui, P: (m: Pont
       tracar(ctx, 2.2, AZUL, ferramenta === 'medida' ? [7, 5] : []);
     }
     // Só há número para mostrar quando o croqui tem escala; e ele é calculado, daí o sinal.
-    if ((ferramenta === 'parede' || ferramenta === 'medida') && temEscala(croqui)) {
-      etiqueta(ctx, P(meio(a, b)), `≈${escreverMedida(distancia(a, b), casasDaCalculada(ambienteDe(croqui).mm))}`);
+    if ((parede || ferramenta === 'medida') && temEscala(croqui)) {
+      etiqueta(ctx, P(meio(a, b)), `≈${escreverMedida(parede ? comprimento(parede) : distancia(a, b), casasDaCalculada(ambienteDe(croqui).mm))}`);
     }
   }
   if (a) marca(ctx, P(a), true);

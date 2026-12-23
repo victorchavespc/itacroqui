@@ -61,16 +61,19 @@ const PARALELAS = Math.sin((3 * Math.PI) / 180);
 export const paredesPorMedir = lembrar((croqui): Parede[] => {
   const paredes = doTipo(croqui.elementos, 'parede');
   const cotas = doTipo(croqui.elementos, 'cota').filter((c) => c.medida.tipo !== 'calculada');
+  const voltas = new Map(paredes.map((w) => [w.id, voltaFechada(paredes, w.id)?.ids]));
+  const soltas = paredes.filter((w) => !voltas.get(w.id));
   const vistas = new Set<string>();
-  const faltam: Parede[] = [];
+  const faltam = new Set<Parede>();
   for (const w of paredes) {
     if (vistas.has(w.id)) continue;
-    const comodo = paredesEmSequencia(paredes, w.id);
+    const volta = voltas.get(w.id);
+    const comodo = volta ? paredes.filter((v) => volta.includes(v.id)) : paredesEmSequencia(soltas, w.id);
     comodo.forEach((v) => vistas.add(v.id));
     const casa = paredesLigadas(paredes, w.id);
     const valem = comodo.length === 1 ? casa : comodo;
     // Num trecho aberto, vale a distância até as paredes em que ele se apoia; num cômodo fechado, só a de dentro.
-    const ate = voltaFechada(paredes, w.id) ? comodo : casa;
+    const ate = volta ? comodo : casa;
     const mede = (c: Cota) => {
       const pontas = [c.a.ancora?.id, c.b.ancora?.id];
       return pontas.every((id) => ate.some((v) => v.id === id)) && pontas.some((id) => valem.some((v) => v.id === id));
@@ -79,11 +82,11 @@ export const paredesPorMedir = lembrar((croqui): Parede[] => {
     // A maior de cada direção é a que mais importa medir.
     for (const v of [...comodo].sort((x, y) => comprimento(y) - comprimento(x))) {
       if (medidas.some((d) => Math.abs(vetorial(d, sentido(v))) < PARALELAS)) continue;
-      faltam.push(v);
+      faltam.add(v);
       medidas.push(sentido(v));
     }
   }
-  return faltam;
+  return [...faltam];
 });
 
 /** Há foto ou planta ainda não calibrada? A calibração chega na fase 2; até lá, imagem é sempre ilustrativa. */

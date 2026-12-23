@@ -2,7 +2,7 @@
 import { acharSimbolo, descricaoPadrao, type Simbolo } from '../biblioteca/biblioteca.ts';
 import { ambienteDe } from '../desenho/ambiente.ts';
 import type { Base, MedidasDoComodo } from '../dominio/bases.ts';
-import { ESPESSURA_PADRAO, montarComodo } from '../dominio/bases.ts';
+import { montarComodo } from '../dominio/bases.ts';
 import { caixaDoConteudo } from '../dominio/caixas.ts';
 import {
   achar,
@@ -21,14 +21,13 @@ import {
   remover,
   travar as travarNoCroqui,
   trocar,
-  trocarParedes,
 } from '../dominio/croqui.ts';
 import { encaixarAbertura, encaixarObjeto, type PontoEncaixado } from '../dominio/encaixe.ts';
-import { distancia, mesmoPonto, type Ponto, soma } from '../dominio/geometria.ts';
+import { distancia, type Ponto, soma } from '../dominio/geometria.ts';
 import { type Medivel, temEscala } from '../dominio/medidas.ts';
 import { escreverMedida } from '../dominio/numeros.ts';
 import { MARCADOR_MM, NORTE_MM, tamanhoDesenhado } from '../dominio/papel.ts';
-import { comprimento, corpoDaParede, espessuraParaFora, prenderNaParede, voltaFechada } from '../dominio/paredes.ts';
+import { comprimento, corpoDaParede, prenderNaParede } from '../dominio/paredes.ts';
 import {
   type Abertura,
   type Cota,
@@ -246,27 +245,6 @@ export function colocarComodo(base: Base, medidas: MedidasDoComodo, comMoveis: b
 
 // ---------------------------------------------------------------- desenhar com dois pontos
 
-export function criarParede(croqui: Croqui, a: PontoEncaixado, b: PontoEncaixado): { croqui: Croqui; parede: Parede; fechou: boolean } {
-  const paredes = doTipo(croqui.elementos, 'parede');
-  // Continua a mesma face quando a parede nasce na ponta de outra.
-  const anterior = paredes.find((w) => mesmoPonto(w.b, a.ponto));
-  const parede: Parede = {
-    id: novoId(),
-    tipo: 'parede',
-    a: a.ponto,
-    b: b.ponto,
-    espessura: anterior?.espessura ?? ESPESSURA_PADRAO,
-    lado: anterior?.lado ?? 1,
-    medida: CALCULADA,
-    mostrarMedida: false,
-    travado: false,
-  };
-  const com = inserir(croqui, [parede]);
-  const todas = doTipo(com.elementos, 'parede');
-  const fechou = voltaFechada(todas, parede.id) !== null;
-  return { croqui: fechou ? trocarParedes(com, espessuraParaFora(todas, parede.id)) : com, parede, fechou };
-}
-
 /** Medida entre dois pontos. Se forem as duas pontas da mesma parede, mostra a medida da própria parede. */
 export function criarMedida(a: PontoEncaixado, b: PontoEncaixado): void {
   const croqui = croquiAtual();
@@ -324,7 +302,12 @@ export function duplicar(): void {
   const croqui = croquiAtual();
   const passo = 6 * ambienteDe(croqui).mm;
   const { croqui: novo, novos } = duplicarNoCroqui(croqui, naSelecao(), { x: passo, y: passo });
+  const medidos = croqui.elementos.some((e) => 'medida' in e && e.medida.tipo !== 'calculada' && naSelecao().includes(e.id));
   gravar(novo, { selecao: novos });
+  if (!medidos) return;
+  const perdeuEscala = temEscala(croqui) && !temEscala(croquiAtual());
+  if (!perdeuEscala) avisar({ texto: 'A cópia vem sem medida: a digitada vale só para o original.' });
+  else avisar({ texto: 'A cópia vem sem medida. Digite as dela para voltar a ter escala.', acao: { nome: 'Ver', fazer: () => mudar({ painel: 'escala', selecao: [] }) } });
 }
 
 export function girar(graus = 90): void {

@@ -1,4 +1,4 @@
-import { abrirDeMais, aproximarComDoisDedos, arrastar, botao, criarEmBranco, criarQuarto, editar, elementos, expect, guardado, noCelular, quando, terminar, test, tocar } from './apoio.ts';
+import { abrirDeMais, aproximarComDoisDedos, arrastar, botao, criarEmBranco, criarQuarto, editar, elementos, expect, guardado, lugar, noCelular, quando, terminar, test, tocar } from './apoio.ts';
 
 test('paredes desenhadas à mão, com a medida digitada, fecham um cômodo em escala', async ({ page }) => {
   await criarEmBranco(page);
@@ -68,6 +68,8 @@ test('objeto levado até a parede encosta nela', async ({ page }) => {
 test('aproximar e voltar a ver tudo', async ({ page }) => {
   await criarQuarto(page);
   const metro = async () => Number((await page.locator('.mesa').getAttribute('data-origem'))!.split(' ')[2]);
+  // Espera a folha se ajustar à tela.
+  await lugar(page, 0, 0);
   const antes = await metro();
   if (!(await aproximarComDoisDedos(page, 2, 1.5))) {
     test.skip(noCelular(page), 'Este navegador não simula dois dedos.');

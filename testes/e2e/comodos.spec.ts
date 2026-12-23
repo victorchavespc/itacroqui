@@ -49,6 +49,45 @@ test('segundo cômodo sem medidas tira a escala; com as medidas, ela volta', asy
   await expect(page.getByText('Croqui em escala.')).toBeVisible();
 });
 
+test('segundo cômodo desenhado à mão, encostado no primeiro', async ({ page }) => {
+  await criarQuarto(page, { comprimento: '2,00' });
+  if (!noCelular(page)) {
+    await lugar(page, 0, 0);
+    await page.locator('.mesa').hover();
+    await page.mouse.wheel(0, 240);
+  }
+  await botao(page, 'Parede').click();
+  const medida = page.getByLabel('Medida interna desta parede');
+  // Desce do canto, atravessa e volta ao outro canto. O toque erra um pouco.
+  await tocar(page, 4.2, 2, 2, 2);
+  await tocar(page, 4.2, 4, 3, 0);
+  await medida.fill('1,80');
+  await medida.press('Enter');
+  await tocar(page, 0, 3.95, 3, 3);
+  await tocar(page, 0, 2, 2, 2);
+  await expect(page.getByText(/^Cômodo fechado|Falta medida digitada/)).toBeVisible();
+  await quando(async () => (await elementos(page, 'parede')).length).toBe(8);
+  // A parede em comum tem 15 cm: a medida do segundo cômodo conta da face de fora dela.
+  const nova = (await elementos(page, 'parede'))[4]!;
+  expect([nova.a.y, nova.b.y].map((y) => Number(y.toFixed(3)))).toEqual([2.15, 3.95]);
+  expect(nova.medida).toEqual({ tipo: 'aferida', valor: 1.8, casas: 2 });
+  expect(await tamanhos(page)).toEqual([4.2, 2, 4.2, 2, 1.8, 4.2, 1.8, 4.2]);
+  await abrirDeMais(page, 'Escala');
+  await expect(page.getByText('Falta a largura de um cômodo.')).toBeVisible();
+});
+
+test('a cópia de um cômodo medido não aparece como medida', async ({ page }) => {
+  await criarQuarto(page);
+  await tocar(page, 1, -0.07);
+  await botao(page, 'Cômodo').click();
+  await botao(page, 'Duplicar').click();
+  await expect(page.getByText('A cópia vem sem medida.')).toBeVisible();
+  await quando(async () => (await elementos(page, 'parede')).length).toBe(8);
+  expect((await elementos(page, 'parede')).map((w) => w.medida.tipo === 'aferida')).toEqual([true, false, false, true, false, false, false, false]);
+  await botao(page, 'Exportar').click();
+  await expect(page.getByText('Sai com o aviso “Croqui ilustrativo, sem escala”.')).toBeVisible();
+});
+
 test('mover só um dos cômodos', async ({ page }) => {
   await criarQuarto(page);
   await juntarBanheiro(page, true);

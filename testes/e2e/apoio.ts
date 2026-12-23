@@ -171,7 +171,8 @@ export async function baixar(page: Page, nomeDoBotao: string): Promise<{ nome: s
   await botao(page, nomeDoBotao).click();
   const arquivo = await espera;
   const caminho = await arquivo.path();
-  return { nome: arquivo.suggestedFilename(), bytes: await readFile(caminho), caminho };
+  // O WebKit do Linux, que só existe nos testes, troca os espaços do nome por "_".
+  return { nome: arquivo.suggestedFilename().replaceAll('_', ' '), bytes: await readFile(caminho), caminho };
 }
 
 /** Tamanho e resolução gravados no PNG. */

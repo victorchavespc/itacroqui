@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { novoId } from './croqui.ts';
 import { type Caixa, caixaDosPontos, cantosGirados, distancia, type Ponto, soma, vezes } from './geometria.ts';
-import { comprimento, paraFora, pontoNaParede, prenderNaParede } from './paredes.ts';
+import { comprimento, ESPESSURA_PADRAO, paraFora, pontoNaParede, prenderNaParede } from './paredes.ts';
 import type { Elemento, Medida, Parede } from './tipos.ts';
 
 const LADOS = ['norte', 'leste', 'sul', 'oeste'] as const;
@@ -36,8 +36,6 @@ export const esquemaBase = z.object({
     .default([]),
 });
 export type Base = z.infer<typeof esquemaBase>;
-
-export const ESPESSURA_PADRAO = 0.15;
 
 export interface MedidasDoComodo {
   largura: number;
