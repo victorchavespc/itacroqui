@@ -60,24 +60,27 @@ function extremosEm(paredes: readonly Parede[], p: Ponto): Extremo[] {
   return paredes.flatMap((w) => (['a', 'b'] as const).filter((l) => mesmoPonto(w[l], p)).map((lado) => ({ id: w.id, lado })));
 }
 
-/** Pontas de outras paredes encostadas no meio desta (junção em T), em qualquer uma das faces. */
+/**
+ * Pontas de outras paredes encostadas nesta: as que terminam nela (em T) e as coladas de costas para ela, como
+ * a parede entre dois cômodos vizinhos, que é desenhada uma vez por cada um.
+ */
 function extremosApoiados(paredes: readonly Parede[], w: Parede): Extremo[] {
   const fora = paraFora(w);
-  return paredes.flatMap((v) =>
-    v.id === w.id
-      ? []
-      : (['a', 'b'] as const)
-          .filter((l) => {
-            const { t } = projetar(v[l], w.a, w.b);
-            const altura = escalar(sub(v[l], w.a), fora);
-            const naFace = Math.abs(altura) < 0.002 || Math.abs(altura - w.espessura) < 0.002;
-            return naFace && t > 1e-6 && t < 1 - 1e-6;
-          })
-          .map((lado) => ({ id: v.id, lado })),
-  );
+  return paredes.flatMap((v) => {
+    if (v.id === w.id) return [];
+    const pontas = (['a', 'b'] as const).map((lado) => {
+      const altura = escalar(sub(v[lado], w.a), fora);
+      return { lado, t: projetar(v[lado], w.a, w.b).t, altura, encosta: altura > -0.002 && altura < w.espessura + 0.002 };
+    });
+    const [a, b] = pontas as [(typeof pontas)[0], (typeof pontas)[0]];
+    const colada = a.encosta && b.encosta && Math.min(a.altura, b.altura) > 0.002 && Math.max(a.t, b.t) > 1e-6 && Math.min(a.t, b.t) < 1 - 1e-6;
+    return pontas
+      .filter((p) => colada || (p.encosta && p.t > -1e-6 && p.t < 1 + 1e-6 && !mesmoPonto(v[p.lado], w.a) && !mesmoPonto(v[p.lado], w.b)))
+      .flatMap((p) => extremosEm(paredes, v[p.lado]));
+  });
 }
 
-function aplicar(paredes: readonly Parede[], movidos: Set<string>, delta: Ponto): Parede[] {
+function aplicar(paredes: readonly Parede[], movidos: ReadonlySet<string>, delta: Ponto): Parede[] {
   return paredes.map((w) => {
     const a = movidos.has(chave(w.id, 'a'));
     const b = movidos.has(chave(w.id, 'b'));
@@ -87,32 +90,55 @@ function aplicar(paredes: readonly Parede[], movidos: Set<string>, delta: Ponto)
 }
 
 /**
- * Leva junto quem depende das pontas movidas. Parede paralela ao movimento estica; parede atravessada vai
- * inteira, e com ela as pontas que se apoiam no meio dela. `fixos` são pontos que não podem sair do lugar.
+ * Pontas que andam quando a ponta b da parede editada anda. Cada parede alcançada vai inteira, com as que se
+ * apoiam nela. A paralela ao movimento estica quando a outra ponta está presa ao que fica parado; havendo
+ * escolha, estica a que não tem medida digitada.
  */
-function propagar(paredes: readonly Parede[], inicio: Extremo[], delta: Ponto, fixos: Ponto[], editada?: string): Set<string> {
-  const movidos = new Set<string>();
-  const fila: Extremo[] = [];
-  const incluir = (e: Extremo) => {
-    const k = chave(e.id, e.lado);
-    if (movidos.has(k)) return;
-    movidos.add(k);
-    fila.push(e);
-  };
-  inicio.forEach(incluir);
+function propagar(paredes: readonly Parede[], editada: Parede, delta: Ponto): Set<string> {
   const d = direcao({ x: 0, y: 0 }, delta);
-  while (fila.length > 0) {
-    const e = fila.shift()!;
-    if (e.id === editada) continue;
-    const w = paredes.find((v) => v.id === e.id)!;
-    const outro: Lado = e.lado === 'a' ? 'b' : 'a';
-    const estica = Math.abs(vetorial(sentido(w), d)) < 0.02;
-    if (!estica && !movidos.has(chave(w.id, outro)) && !fixos.some((f) => mesmoPonto(f, w[outro]))) {
-      extremosEm(paredes, w[outro]).forEach(incluir);
+  const paralela = (w: Parede) => Math.abs(vetorial(sentido(w), d)) < 0.02;
+  const achar = (id: string) => paredes.find((v) => v.id === id)!;
+  const esticam = new Set<string>();
+  for (;;) {
+    /** Cada ponta que anda e a ponta que a levou. */
+    const levou = new Map<string, { id: string; de: string | null }>();
+    const fila: Extremo[] = [];
+    const incluir = (e: Extremo, de: string | null) => {
+      const k = chave(e.id, e.lado);
+      if (e.id === editada.id || levou.has(k)) return;
+      levou.set(k, { id: e.id, de });
+      fila.push(e);
+    };
+    const inteira = (w: Parede) => levou.has(chave(w.id, 'a')) && levou.has(chave(w.id, 'b'));
+    const presas: string[] = [];
+    extremosEm(paredes, editada.b).forEach((e) => incluir(e, null));
+    while (fila.length > 0) {
+      const e = fila.shift()!;
+      if (esticam.has(e.id)) continue;
+      const w = achar(e.id);
+      const k = chave(e.id, e.lado);
+      const outra = w[e.lado === 'a' ? 'b' : 'a'];
+      if (mesmoPonto(outra, editada.a)) {
+        presas.push(k);
+        continue;
+      }
+      extremosEm(paredes, outra).forEach((x) => incluir(x, k));
+      if (inteira(w)) extremosApoiados(paredes, w).forEach((x) => incluir(x, k));
     }
-    if (movidos.has(chave(w.id, 'a')) && movidos.has(chave(w.id, 'b'))) extremosApoiados(paredes, w).forEach(incluir);
+
+    const caminho = (k: string): Parede[] => {
+      const { id, de } = levou.get(k)!;
+      return [...(de ? caminho(de) : []), achar(id)];
+    };
+    const noCaminho = presas.map((k) => caminho(k).filter((w) => paralela(w) && !esticam.has(w.id))).find((c) => c.length > 0);
+    // Uma divisória entre a parede que anda e outra que fica parada também precisa esticar.
+    const entreParedes = paredes.find(
+      (w) => paralela(w) && inteira(w) && !esticam.has(w.id) && paredes.some((q) => !paralela(q) && !inteira(q) && extremosApoiados(paredes, q).some((e) => e.id === w.id)),
+    );
+    const estica = noCaminho ? (noCaminho.find((w) => !medidaDigitada(w.medida)) ?? noCaminho[0]) : entreParedes;
+    if (!estica) return new Set(levou.keys());
+    esticam.add(estica.id);
   }
-  return movidos;
 }
 
 /** Muda o comprimento de uma parede. A ponta a fica onde está; a ponta b e o que depende dela andam. */
@@ -121,8 +147,7 @@ export function definirComprimento(paredes: readonly Parede[], id: string, novo:
   if (!w) return [...paredes];
   const delta = vezes(sentido(w), novo - comprimento(w));
   if (Math.hypot(delta.x, delta.y) < 1e-9) return [...paredes];
-  const inicio = extremosEm(paredes, w.b).filter((e) => !(e.id === id && e.lado === 'a'));
-  const resultado = aplicar(paredes, propagar(paredes, inicio, delta, [w.a], id), delta);
+  const resultado = aplicar(paredes, propagar(paredes, w, delta), delta);
   // A conta em ponto flutuante pode deixar sobra; a parede editada tem de ficar com a medida exata.
   return resultado.map((v) => (v.id === id ? { ...v, b: soma(v.a, vezes(sentido(w), novo)) } : v));
 }
@@ -159,7 +184,7 @@ export function temVizinhas(paredes: readonly Parede[], id: string): boolean {
 
 /**
  * Arrasta paredes. Uma parede sozinha vai para qualquer lado; uma parede ligada a outras só anda de lado,
- * e as vizinhas esticam ou encolhem.
+ * e as vizinhas esticam ou encolhem. O cômodo inteiro anda sozinho, sem puxar o cômodo ao lado.
  */
 export function moverParedes(paredes: readonly Parede[], ids: readonly string[], delta: Ponto): ResultadoDoMovimento {
   const escolhidas = paredes.filter((w) => ids.includes(w.id));
@@ -172,32 +197,51 @@ export function moverParedes(paredes: readonly Parede[], ids: readonly string[],
   const movidos = new Set<string>();
   for (const w of escolhidas) {
     for (const p of [w.a, w.b]) extremosEm(paredes, p).forEach((e) => movidos.add(chave(e.id, e.lado)));
+    if (voltaFechada(paredes, w.id)?.ids.every((id) => ids.includes(id))) continue;
     extremosApoiados(paredes, w).forEach((e) => movidos.add(chave(e.id, e.lado)));
   }
   return conferir(paredes, aplicar(paredes, movidos, d));
 }
 
-/** Todas as paredes do mesmo cômodo ou casa: as ligadas entre si por canto ou por apoio. */
-export function paredesLigadas(paredes: readonly Parede[], id: string): Parede[] {
+function alcancar(paredes: readonly Parede[], id: string, vizinhas: (w: Parede) => { id: string }[]): Parede[] {
   const achadas = new Set<string>([id]);
   const fila = [id];
   while (fila.length > 0) {
     const atual = fila.shift();
     const w = paredes.find((v) => v.id === atual);
     if (!w) continue;
-    const vizinhas = [
-      ...extremosEm(paredes, w.a),
-      ...extremosEm(paredes, w.b),
-      ...extremosApoiados(paredes, w),
-      ...paredes.filter((v) => extremosApoiados(paredes, v).some((e) => e.id === w.id)).map((v) => ({ id: v.id })),
-    ];
-    for (const v of vizinhas) {
+    for (const v of vizinhas(w)) {
       if (achadas.has(v.id)) continue;
       achadas.add(v.id);
       fila.push(v.id);
     }
   }
   return paredes.filter((w) => achadas.has(w.id));
+}
+
+const nosCantos = (paredes: readonly Parede[], w: Parede): Extremo[] => [...extremosEm(paredes, w.a), ...extremosEm(paredes, w.b)];
+
+/** Paredes ligadas entre si pelos cantos: um cômodo fechado, ou um trecho de paredes que dobra. */
+export const paredesEmSequencia = (paredes: readonly Parede[], id: string): Parede[] => alcancar(paredes, id, (w) => nosCantos(paredes, w));
+
+/** Todas as paredes da mesma casa: as ligadas entre si por canto ou por apoio. */
+export const paredesLigadas = (paredes: readonly Parede[], id: string): Parede[] =>
+  alcancar(paredes, id, (w) => [
+    ...nosCantos(paredes, w),
+    ...extremosApoiados(paredes, w),
+    ...paredes.filter((v) => extremosApoiados(paredes, v).some((e) => e.id === w.id)),
+  ]);
+
+/** Das paredes escolhidas, as que podem girar sem se soltar de alguma que ficou de fora da escolha. */
+export function paredesGiraveis(paredes: readonly Parede[], ids: readonly string[]): Set<string> {
+  const escolhidas = paredes.filter((w) => ids.includes(w.id));
+  const deFora = (w: Parede) => !ids.includes(w.id);
+  const podem = escolhidas.filter((w) => {
+    const grupo = paredesLigadas(escolhidas, w.id);
+    if (grupo.some((v) => paredesEmSequencia(paredes, v.id).some(deFora))) return false;
+    return grupo.some((v) => voltaFechada(paredes, v.id)) || !paredesLigadas(paredes, w.id).some(deFora);
+  });
+  return new Set(podem.map((w) => w.id));
 }
 
 /** Se a parede fecha uma volta com outras, devolve os cantos na ordem e as paredes da volta. */

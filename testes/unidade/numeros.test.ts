@@ -27,6 +27,10 @@ describe('escrever medida', () => {
     expect(escreverMedida(4.2, 1)).toBe('4,2m');
     expect(escreverMedida(3, 0)).toBe('3m');
     expect(escreverCurto(0.5)).toBe('0,5');
+    // O milímetro só aparece quando foi digitado ou quando o objeto é pequeno.
+    expect(escreverCurto(2.49713)).toBe('2,5');
+    expect(escreverCurto(2.497)).toBe('2,497');
+    expect(escreverCurto(0.01934)).toBe('0,019');
   });
 
   it('devolve exatamente o que o Perito digitou', () => {

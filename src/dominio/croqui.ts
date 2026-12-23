@@ -2,10 +2,25 @@
 import { resolverCotas } from './ancoras.ts';
 import { caixaDoConteudo, caixaDoElemento } from './caixas.ts';
 import { ajustarFolha, crescerFolha } from './escala.ts';
-import { caixaDosPontos, centroDaCaixa, direcao, distancia, girar, normalizarGraus, type Ponto, soma, sub, unirCaixas, vezes } from './geometria.ts';
+import {
+  caixaDosPontos,
+  cantosDaCaixa,
+  centroDaCaixa,
+  dentroDoPoligono,
+  direcao,
+  distancia,
+  distanciaAoSegmento,
+  girar,
+  normalizarGraus,
+  type Ponto,
+  soma,
+  sub,
+  unirCaixas,
+  vezes,
+} from './geometria.ts';
 import { medidaNoDesenho } from './medidas.ts';
 import type { Ambiente } from './papel.ts';
-import { acompanharAberturas, definirComprimento, moverParedes, paredesLigadas, prenderNaParede } from './paredes.ts';
+import { acompanharAberturas, definirComprimento, moverParedes, paredesGiraveis, paredesLigadas, prenderNaParede, voltaFechada } from './paredes.ts';
 import {
   type Cota,
   type Croqui,
@@ -138,13 +153,8 @@ export function mover(croqui: Croqui, ids: readonly string[], d: Ponto): Movimen
 export function girarElementos(croqui: Croqui, ids: readonly string[], graus: number, amb: Ambiente): Croqui {
   const alvos = croqui.elementos.filter((e) => ids.includes(e.id) && podeMexer(croqui, e));
   if (alvos.length === 0) return croqui;
-  const paredes = doTipo(croqui.elementos, 'parede');
-  const giraveis = new Set(
-    alvos
-      .filter((e) => e.tipo !== 'parede' || paredesLigadas(paredes, e.id).every((w) => ids.includes(w.id)))
-      .filter((e) => e.tipo !== 'abertura')
-      .map((e) => e.id),
-  );
+  const paredes = paredesGiraveis(doTipo(croqui.elementos, 'parede'), ids);
+  const giraveis = new Set(alvos.filter((e) => (e.tipo === 'parede' ? paredes.has(e.id) : e.tipo !== 'abertura')).map((e) => e.id));
   const unico = alvos.length === 1 ? alvos[0]! : null;
   const centro =
     unico && 'x' in unico
@@ -228,8 +238,24 @@ export function ordenar(croqui: Croqui, ids: readonly string[], para: 'frente' |
 /** Grava a medida de uma parede. Se foi digitada, o desenho passa a ter exatamente aquele tamanho. */
 export function definirMedidaDaParede(croqui: Croqui, id: string, medida: Medida): Croqui {
   const comMedida = trocar<Parede>(croqui, id, (w) => ({ ...w, medida }));
-  if (medida.tipo === 'calculada') return comMedida;
-  return trocarParedes(comMedida, definirComprimento(doTipo(comMedida.elementos, 'parede'), id, medida.valor));
+  return medida.tipo === 'calculada' ? comMedida : redimensionar(comMedida, id, medida.valor);
+}
+
+/** Dá o comprimento à parede. O cômodo vizinho que andou inteiro leva o que está dentro dele. */
+function redimensionar(croqui: Croqui, id: string, valor: number): Croqui {
+  const antes = doTipo(croqui.elementos, 'parede');
+  const depois = definirComprimento(antes, id, valor);
+  const passos = new Map<string, Ponto>();
+  antes.forEach((w, i) => {
+    const [a, b] = [sub(depois[i]!.a, w.a), sub(depois[i]!.b, w.b)];
+    if (Math.hypot(a.x, a.y) > 1e-9 && distancia(a, b) < 1e-9) passos.set(w.id, a);
+  });
+  const levados = new Map<string, Ponto>();
+  for (const [parede, passo] of passos) {
+    if (voltaFechada(antes, parede)?.ids.every((w) => passos.has(w))) conteudoDoComodo(croqui, parede).forEach((e) => levados.set(e, passo));
+  }
+  const c = trocarParedes(croqui, depois);
+  return { ...c, elementos: c.elementos.map((e) => (levados.has(e.id) ? moverUm(e, levados.get(e.id)!) : e)) };
 }
 
 /**
@@ -242,7 +268,7 @@ export function ajustarDesenhoACota(croqui: Croqui, id: string): Croqui | null {
   const valor = c.medida.valor;
   const [ia, ib] = [c.a.ancora, c.b.ancora];
   if (ia && ib && ia.id === ib.id && ['a', 'b'].includes(ia.ponto) && ['a', 'b'].includes(ib.ponto) && achar(croqui, ia.id)?.tipo === 'parede') {
-    return resolverCotas(trocarParedes(croqui, definirComprimento(doTipo(croqui.elementos, 'parede'), ia.id, valor)));
+    return resolverCotas(redimensionar(croqui, ia.id, valor));
   }
   for (const lado of ['b', 'a'] as const) {
     const fixo = lado === 'b' ? c.a : c.b;
@@ -261,11 +287,16 @@ export function ajustarDesenhoACota(croqui: Croqui, id: string): Croqui | null {
 /** A cota já tem a medida digitada no desenho? */
 export const cotaAjustada = (c: Cota): boolean => c.medida.tipo !== 'calculada' && Math.abs(medidaNoDesenho(c) - c.medida.valor) < 0.0005;
 
-/** Elementos cujo centro está dentro da volta de paredes: vão junto com o cômodo. */
+/**
+ * O cômodo de que a parede faz parte: as paredes, as portas e o que está dentro. O cômodo ao lado fica de fora.
+ * Se as paredes não fecham uma volta, vale a casa inteira.
+ */
 export function conteudoDoComodo(croqui: Croqui, idParede: string): string[] {
-  const paredes = paredesLigadas(doTipo(croqui.elementos, 'parede'), idParede);
-  const caixa = caixaDosPontos(paredes.flatMap((w) => [w.a, w.b]));
-  const dentro = (p: Ponto) => p.x >= caixa.x && p.x <= caixa.x + caixa.largura && p.y >= caixa.y && p.y <= caixa.y + caixa.altura;
+  const todas = doTipo(croqui.elementos, 'parede');
+  const volta = voltaFechada(todas, idParede);
+  const cantos = volta?.cantos ?? cantosDaCaixa(caixaDosPontos(paredesLigadas(todas, idParede).flatMap((w) => [w.a, w.b])));
+  const dentro = (p: Ponto) => dentroDoPoligono(p, cantos) || cantos.some((c, i) => distanciaAoSegmento(p, c, cantos[(i + 1) % cantos.length]!) < 0.03);
+  const paredes = todas.filter((w) => volta?.ids.includes(w.id) || (dentro(w.a) && dentro(w.b)));
   const ids = croqui.elementos.filter((e) => {
     if (e.tipo === 'parede') return paredes.includes(e);
     if (e.tipo === 'abertura') return paredes.some((w) => w.id === e.parede);

@@ -80,7 +80,7 @@ function Ordem() {
   return (
     <Dupla>
       <button className="secundario" onClick={() => ordenar('frente')}>
-        <Icone nome="frente" /> Para a frente
+        <Icone nome="frente" /> Para frente
       </button>
       <button className="secundario" onClick={() => ordenar('tras')}>
         <Icone nome="tras" /> Para trás

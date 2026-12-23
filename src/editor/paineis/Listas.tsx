@@ -3,7 +3,8 @@ import { Escolha, Interruptor } from '../../comum/campos.tsx';
 import { Icone } from '../../comum/Icone.tsx';
 import { divergencias, medidaNoDesenho, motivosSemEscala, paredesPorMedir } from '../../dominio/medidas.ts';
 import { escreverMedida } from '../../dominio/numeros.ts';
-import { type Camada, CAMADAS, type Croqui } from '../../dominio/tipos.ts';
+import { sentido, voltaFechada } from '../../dominio/paredes.ts';
+import { type Camada, CAMADAS, type Croqui, doTipo, type Parede } from '../../dominio/tipos.ts';
 import { emOrdem, moverNaOrdem, travarNumeracao } from '../../dominio/vestigios.ts';
 import { abrirPainel, desenhoComMedida } from '../acoes.ts';
 import { gravar, mudar, useEditor } from '../estado.ts';
@@ -96,6 +97,14 @@ export function Camadas() {
   );
 }
 
+/** "Largura" e "comprimento" são os nomes usados na hora de criar o cômodo. */
+function oQueFalta(croqui: Croqui, w: Parede): string {
+  const d = sentido(w);
+  const deitada = Math.abs(d.y) < 0.05;
+  if ((!deitada && Math.abs(d.x) > 0.05) || !voltaFechada(doTipo(croqui.elementos, 'parede'), w.id)) return 'Falta a medida de uma parede.';
+  return deitada ? 'Falta a largura de um cômodo.' : 'Falta o comprimento de um cômodo.';
+}
+
 export function SituacaoDaEscala() {
   const croqui = useEditor((s) => s.croqui)!;
   const motivos = motivosSemEscala(croqui);
@@ -131,7 +140,7 @@ export function SituacaoDaEscala() {
         {motivos.includes('sem-medida') && faltam.length === 0 && <li>Digite ao menos uma medida feita no local.</li>}
         {faltam.map((w) => (
           <li key={w.id}>
-            Falta a medida de uma parede.
+            {oQueFalta(croqui, w)}
             <button className="secundario" onClick={() => editar(w.id)}>
               Digitar a medida
             </button>

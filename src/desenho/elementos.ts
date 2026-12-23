@@ -124,7 +124,8 @@ function desenharAbertura(pincel: Pincel, w: Parede, o: Abertura): void {
   const fora = paraFora(w);
   const a = pontoNaParede(w, o.posicao - o.largura / 2);
   const b = pontoNaParede(w, o.posicao + o.largura / 2);
-  const folga = vezes(fora, (TRACO_FINO_MM * 1.6 * POR_MM) / k);
+  // Passa um pouco do contorno, para não sobrar um fio na soleira.
+  const folga = vezes(fora, ((TRACO_FINO_MM + EMENDA_MM * 2.5) * POR_MM) / k);
   const externo = vezes(fora, w.espessura);
   ctx.beginPath();
   pincel.caminho([sub(a, folga), sub(b, folga), soma(soma(b, externo), folga), soma(soma(a, externo), folga)], true);

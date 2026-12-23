@@ -107,6 +107,14 @@ export function caixaDosPontos(pontos: Ponto[]): Caixa {
   return { x, y, largura: Math.max(...xs) - x, altura: Math.max(...ys) - y };
 }
 
+/** Os quatro cantos em sentido horário, a partir do alto à esquerda. */
+export const cantosDaCaixa = (c: Caixa): Ponto[] => [
+  { x: c.x, y: c.y },
+  { x: c.x + c.largura, y: c.y },
+  { x: c.x + c.largura, y: c.y + c.altura },
+  { x: c.x, y: c.y + c.altura },
+];
+
 export function unirCaixas(caixas: Caixa[]): Caixa | null {
   if (caixas.length === 0) return null;
   return caixaDosPontos(caixas.flatMap((c) => [{ x: c.x, y: c.y }, { x: c.x + c.largura, y: c.y + c.altura }]));

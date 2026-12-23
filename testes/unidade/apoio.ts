@@ -27,6 +27,17 @@ export const comodo = (l = 4, c = 3): Parede[] => [
   parede('oeste', 0, c, 0, 0),
 ];
 
+/** Segundo cômodo, encostado à direita do primeiro: a parede do meio é desenhada pelos dois. */
+export const aoLado = (l = 2.4, c = 1.8, medido = true): Parede[] => {
+  const [x, m] = [4.15, (v: number) => (medido ? aferida(v) : calculada)];
+  return [
+    parede('norte2', x, 0, x + l, 0, m(l)),
+    parede('leste2', x + l, 0, x + l, c, m(c)),
+    parede('sul2', x + l, c, x, c),
+    parede('oeste2', x, c, x, 0),
+  ];
+};
+
 export const cota = (id: string, ax: number, ay: number, bx: number, by: number, medida: Medida = calculada): Cota => ({
   id,
   tipo: 'cota',

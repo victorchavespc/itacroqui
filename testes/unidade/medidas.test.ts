@@ -12,7 +12,7 @@ import {
   textoDaMedida,
 } from '../../src/dominio/medidas.ts';
 import { type Cota, esquemaCroqui, esquemaMedida, type Medida, type Parede } from '../../src/dominio/tipos.ts';
-import { aferida, calculada, comodo, cota, croquiCom, informada, vestigio } from './apoio.ts';
+import { aferida, aoLado, calculada, comodo, cota, croquiCom, informada, parede, vestigio } from './apoio.ts';
 
 const comLargura = (medida: Medida = aferida(4)) => comodo().map((w) => (w.id === 'norte' ? { ...w, medida, mostrarMedida: true } : w));
 /** Largura e comprimento digitados. */
@@ -89,6 +89,25 @@ describe('quando existe escala', () => {
     const entreParedes: Cota = { ...cota('c', 0, 1, 4, 1, aferida(4)), a: { x: 0, y: 1, ancora: { id: 'oeste', ponto: 'pe' } }, b: { x: 4, y: 1, ancora: { id: 'leste', ponto: 'pe' } } };
     const soOeste = comodo().map((w) => (w.id === 'oeste' ? { ...w, medida: aferida(3) } : w));
     expect(temEscala(croquiCom([...soOeste, entreParedes], { emEscala: true }))).toBe(true);
+  });
+
+  it('nem quando está encostado no cômodo medido', () => {
+    const sem = croquiCom([...medido(), ...aoLado(2.4, 1.8, false)], { emEscala: true });
+    expect(motivosSemEscala(sem)).toEqual(['sem-medida']);
+    expect(paredesPorMedir(sem).map((w) => w.id)).toEqual(['norte2', 'leste2']);
+    expect(motivosSemEscala(croquiCom([...medido(), ...aoLado()], { emEscala: true }))).toEqual([]);
+    // A largura total da casa também não diz a largura de cada um.
+    const total: Cota = { ...cota('c', 0, 0, 6.55, 0, aferida(6.55)), a: { x: 0, y: 0, ancora: { id: 'norte', ponto: 'a' } }, b: { x: 6.55, y: 0, ancora: { id: 'norte2', ponto: 'b' } } };
+    expect(paredesPorMedir(croquiCom([...sem.elementos, total])).map((w) => w.id)).toEqual(['norte2', 'leste2']);
+  });
+
+  it('puxadinho de três paredes precisa das próprias medidas; divisória sozinha, não', () => {
+    const [norte, leste, sul] = aoLado(2.4, 1.8, false) as [Parede, Parede, Parede];
+    expect(paredesPorMedir(croquiCom([...medido(), norte, leste, sul])).map((w) => w.id)).toEqual(['norte2', 'leste2']);
+    expect(paredesPorMedir(croquiCom([...medido(), parede('divisoria', 2, 0, 2, 3)]))).toEqual([]);
+    // Vale a distância medida até a parede em que ele se apoia.
+    const ate = (id: string, a: string, b: string): Cota => ({ ...cota(id, 4, 1, 6.55, 1, aferida(2.55)), a: { x: 4, y: 1, ancora: { id: a, ponto: 'meio' } }, b: { x: 6.55, y: 1, ancora: { id: b, ponto: 'meio' } } });
+    expect(paredesPorMedir(croquiCom([...medido(), norte, leste, sul, ate('c', 'leste', 'leste2')])).map((w) => w.id)).toEqual(['leste2']);
   });
 
   it('precisa da declaração do Perito', () => {

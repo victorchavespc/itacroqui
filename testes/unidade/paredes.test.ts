@@ -7,12 +7,13 @@ import {
   espessuraParaFora,
   moverCanto,
   moverParedes,
+  paredesGiraveis,
   paredesLigadas,
   quinas,
 } from '../../src/dominio/paredes.ts';
 import { distancia } from '../../src/dominio/geometria.ts';
 import type { Abertura, Parede } from '../../src/dominio/tipos.ts';
-import { aferida, comodo, parede } from './apoio.ts';
+import { aferida, aoLado, comodo, parede } from './apoio.ts';
 
 const por = (ps: Parede[], id: string) => ps.find((w) => w.id === id)!;
 
@@ -37,9 +38,40 @@ describe('comprimento digitado', () => {
   it('leva junto a divisória apoiada na parede que andou, sem mexer na que está parada', () => {
     const com = [...comodo(), parede('divisoria', 2, 1.5, 4, 1.5), parede('outra', 1, 0, 1, 3)];
     const r = definirComprimento(com, 'norte', 5);
-    expect(por(r, 'divisoria').b).toEqual({ x: 5, y: 1.5 });
-    expect(por(r, 'divisoria').a).toEqual({ x: 2, y: 1.5 });
+    expect(por(r, 'divisoria')).toMatchObject({ a: { x: 3, y: 1.5 }, b: { x: 5, y: 1.5 } });
     expect(por(r, 'outra').a).toEqual({ x: 1, y: 0 });
+  });
+
+  it('a divisória que vai de uma parede à outra estica e continua encostada nas duas', () => {
+    const r = definirComprimento([...comodo(), parede('divisoria', 0, 1.5, 4, 1.5)], 'norte', 5);
+    expect(por(r, 'divisoria')).toMatchObject({ a: { x: 0, y: 1.5 }, b: { x: 5, y: 1.5 } });
+  });
+
+  // Mais curto, do mesmo tamanho e mais comprido que o primeiro cômodo.
+  it.each([1.8, 3, 4])('o cômodo vizinho, com %s m, anda junto e não muda de tamanho', (c) => {
+    for (const medido of [true, false]) {
+      const antes = [...comodo(), ...aoLado(2.4, c, medido)];
+      const r = definirComprimento(antes, 'norte', 5);
+      for (const id of ['norte2', 'leste2', 'sul2', 'oeste2']) {
+        expect(por(r, id).a.x - por(antes, id).a.x).toBeCloseTo(1, 12);
+        expect(por(r, id).b.x - por(antes, id).b.x).toBeCloseTo(1, 12);
+        expect(por(r, id).a.y).toBe(por(antes, id).a.y);
+      }
+      expect(comprimento(por(r, 'sul'))).toBeCloseTo(5, 12);
+      // Mudar o segundo não mexe no primeiro.
+      const s = definirComprimento(antes, 'norte2', 3);
+      expect(s.slice(0, 4)).toEqual(antes.slice(0, 4));
+      expect(comprimento(por(s, 'sul2'))).toBeCloseTo(3, 12);
+    }
+  });
+
+  it('havendo escolha, estica a parede que não tem medida digitada', () => {
+    const pts = [[0, 0], [4, 0], [4, 2], [2, 2], [2, 4], [0, 4]] as const;
+    const l = pts.map(([x, y], i) => { const [bx, by] = pts[(i + 1) % 6]!; return parede(`p${i}`, x, y, bx, by, i === 2 ? aferida(2) : undefined); });
+    const r = definirComprimento(l, 'p0', 4.5);
+    expect(comprimento(r[2]!)).toBeCloseTo(2, 12);
+    expect(comprimento(r[4]!)).toBeCloseTo(2.5, 12);
+    expect(r.every((w, i) => distancia(w.b, r[(i + 1) % 6]!.a) < 1e-9)).toBe(true);
   });
 
   it('funciona em cômodo em L', () => {
@@ -75,6 +107,25 @@ describe('arrastar', () => {
     const { paredes, impedidas } = moverParedes(com, ids, { x: 1, y: 2 });
     expect(impedidas).toEqual([]);
     expect(por(paredes, 'norte').a).toEqual({ x: 1, y: 2 });
+  });
+
+  it('o cômodo sai do lado do outro sem puxar nem deformar o vizinho', () => {
+    const antes = [...comodo(), ...aoLado()];
+    const segundo = moverParedes(antes, ['norte2', 'leste2', 'sul2', 'oeste2'], { x: 1, y: 1 });
+    expect(segundo.paredes.slice(0, 4)).toEqual(antes.slice(0, 4));
+    expect(por(segundo.paredes, 'oeste2').b).toEqual({ x: 5.15, y: 1 });
+    const primeiro = moverParedes(antes, ['norte', 'leste', 'sul', 'oeste'], { x: -1, y: 0 });
+    expect(primeiro.paredes.slice(4)).toEqual(antes.slice(4));
+    expect([...segundo.impedidas, ...primeiro.impedidas]).toEqual([]);
+  });
+
+  it('gira o cômodo encostado em outro, mas não uma parede só', () => {
+    const casa = [...comodo(), parede('divisoria', 2, 0, 2, 3), ...aoLado()];
+    expect(paredesGiraveis(casa, ['norte2', 'leste2', 'sul2', 'oeste2']).size).toBe(4);
+    expect(paredesGiraveis(casa, ['norte', 'leste', 'sul', 'oeste', 'divisoria']).size).toBe(5);
+    expect(paredesGiraveis(casa, ['leste']).size).toBe(0);
+    expect(paredesGiraveis(casa, ['divisoria']).size).toBe(0);
+    expect(paredesGiraveis([parede('muro', 0, 0, 3, 0)], ['muro']).size).toBe(1);
   });
 });
 

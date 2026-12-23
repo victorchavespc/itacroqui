@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { type Base, esquemaBase, montarComodo } from '../../src/dominio/bases.ts';
-import { ajustarAoDesenho, arrumar, conteudoDoComodo, duplicar, girarElementos, mover, remover } from '../../src/dominio/croqui.ts';
+import { ajustarAoDesenho, arrumar, conteudoDoComodo, definirMedidaDaParede, duplicar, girarElementos, mover, remover } from '../../src/dominio/croqui.ts';
 import { caixaDoConteudo } from '../../src/dominio/caixas.ts';
 import { MARGEM_MM, metrosPorMm } from '../../src/dominio/escala.ts';
-import { medidaNoDesenho, temEscala } from '../../src/dominio/medidas.ts';
+import { divergencias, medidaNoDesenho, temEscala } from '../../src/dominio/medidas.ts';
 import { pontoNaParede } from '../../src/dominio/paredes.ts';
 import { doTipo, type Parede } from '../../src/dominio/tipos.ts';
-import { aferida, ambiente, comodo, croquiCom, vestigio } from './apoio.ts';
+import { aferida, ambiente, aoLado, comodo, croquiCom, vestigio } from './apoio.ts';
 
 const quarto: Base = esquemaBase.parse({
   id: 'quarto',
@@ -51,6 +51,30 @@ describe('cômodo pronto', () => {
     const [cama] = doTipo(montarComodo(quarto, { largura: 4, comprimento: 3, origem: null }, { tamanho, comMoveis: true }), 'simbolo');
     expect(cama).toMatchObject({ giro: 270, x: 0.95, y: 0.7 });
   });
+
+  it('o móvel escorrega pela parede para não cobrir outro nem travar a porta', () => {
+    const base = esquemaBase.parse({
+      ...quarto,
+      aberturas: [{ simbolo: 'porta', parede: 'oeste', pos: 1, largura: 0.8 }],
+      moveis: [{ simbolo: 'cama', parede: 'oeste', pos: 1 }, { simbolo: 'cama', parede: 'oeste', pos: 1 }],
+    });
+    const comPorta = (id: string) => ({ ...tamanho(id)!, ...(id === 'porta' ? { encaixe: 'porta' as const } : {}) });
+    const camas = (l: number, c: number) =>
+      doTipo(montarComodo(base, { largura: l, comprimento: c, origem: null }, { tamanho: comPorta, comMoveis: true }), 'simbolo').map((s) => [s.giro, Number(s.x.toFixed(2)), Number(s.y.toFixed(2))]);
+    // A porta ocupa os últimos 80 cm da parede oeste; cada cama tem 1,40 m de largura e 1,90 m de comprimento.
+    expect(camas(4, 4)).toEqual([[270, 0.95, 2.5], [270, 0.95, 1.1]]);
+    // Sem lugar para a segunda nessa parede, vai para outra; sem lugar em nenhuma, fica de fora.
+    expect(camas(4, 3)).toEqual([[270, 0.95, 1.5], [180, 2.6, 2.05]]);
+    expect(camas(2, 3)).toEqual([[270, 0.95, 1.5]]);
+  });
+
+  it('ao lado de outro, a parede em comum é uma só e a medida fica do lado livre', () => {
+    const medidas = { largura: 2.4, comprimento: 1.8, origem: { largura: aferida(2.4), comprimento: aferida(1.8) } };
+    const elementos = montarComodo(quarto, medidas, { origem: { x: 4.1, y: 0 }, aoLado: { espessura: 0.1 }, tamanho });
+    const [norte, leste, , oeste] = doTipo(elementos, 'parede') as [Parede, Parede, Parede, Parede];
+    expect([norte, leste].map((w) => w.mostrarMedida && w.medida)).toEqual([aferida(2.4), aferida(1.8)]);
+    expect(oeste).toMatchObject({ mostrarMedida: false, medida: { tipo: 'calculada' }, espessura: 0.1 });
+  });
 });
 
 describe('operações', () => {
@@ -74,6 +98,20 @@ describe('operações', () => {
     const { croqui, impedidas } = mover(c, ids, { x: 2, y: 0 });
     expect(impedidas).toEqual([]);
     expect(croqui.elementos.find((e) => e.id === 'dentro')).toMatchObject({ x: 3, y: 1 });
+  });
+
+  it('o cômodo ao lado fica de fora', () => {
+    const c = croquiCom([...comodo(), ...aoLado(), vestigio('dentro', 1, 1, 1), vestigio('la', 2, 5, 1)]);
+    expect(conteudoDoComodo(c, 'sul').sort()).toEqual(['dentro', 'leste', 'norte', 'oeste', 'sul']);
+    expect(conteudoDoComodo(c, 'norte2').sort()).toEqual(['la', 'leste2', 'norte2', 'oeste2', 'sul2']);
+  });
+
+  it('corrigir a medida de um cômodo leva o vizinho com tudo o que está nele', () => {
+    const c = croquiCom([...comodo(), ...aoLado(), vestigio('aqui', 1, 1, 1), vestigio('la', 2, 5, 1)], { emEscala: true });
+    const { elementos } = definirMedidaDaParede(c, 'norte', aferida(5));
+    expect(elementos.find((e) => e.id === 'aqui')).toMatchObject({ x: 1, y: 1 });
+    expect(elementos.find((e) => e.id === 'la')).toMatchObject({ x: 6, y: 1 });
+    expect(divergencias(croquiCom(elementos))).toEqual([]);
   });
 
   it('girar o cômodo mantém as medidas', () => {

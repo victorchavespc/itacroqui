@@ -28,7 +28,7 @@ import { distancia, mesmoPonto, type Ponto, soma } from '../dominio/geometria.ts
 import { type Medivel, temEscala } from '../dominio/medidas.ts';
 import { escreverMedida } from '../dominio/numeros.ts';
 import { MARCADOR_MM, NORTE_MM, tamanhoDesenhado } from '../dominio/papel.ts';
-import { comprimento, espessuraParaFora, prenderNaParede, voltaFechada } from '../dominio/paredes.ts';
+import { comprimento, corpoDaParede, espessuraParaFora, prenderNaParede, voltaFechada } from '../dominio/paredes.ts';
 import {
   type Abertura,
   type Cota,
@@ -232,11 +232,13 @@ export function colocarComodo(base: Base, medidas: MedidasDoComodo, comMoveis: b
   const croqui = croquiAtual();
   const paredes = doTipo(croqui.elementos, 'parede');
   const mm = ambienteDe(croqui).mm;
-  const direita = Math.max(...paredes.flatMap((w) => [w.a.x, w.b.x]));
-  const topo = Math.min(...paredes.flatMap((w) => [w.a.y, w.b.y]));
+  const direita = (w: Parede) => Math.max(...corpoDaParede(w).map((p) => p.x));
+  const vizinha = paredes.length > 0 ? paredes.reduce((r, w) => (direita(w) > direita(r) ? w : r)) : null;
   // Encostado: a parede entre os dois cômodos é uma só.
-  const origem = paredes.length > 0 ? { x: direita + ESPESSURA_PADRAO, y: topo } : { x: croqui.folha.x + 16 * mm, y: croqui.folha.y + 16 * mm };
-  const novos = montarComodo(base, medidas, { origem, comMoveis, tamanho: acharSimbolo });
+  const lugar = vizinha
+    ? { origem: { x: direita(vizinha), y: Math.min(vizinha.a.y, vizinha.b.y) }, aoLado: { espessura: vizinha.espessura } }
+    : { origem: { x: croqui.folha.x + 16 * mm, y: croqui.folha.y + 16 * mm } };
+  const novos = montarComodo(base, medidas, { ...lugar, comMoveis, tamanho: acharSimbolo });
   const comNovos = inserir(croqui, novos);
   const primeiro = paredes.length === 0 && medidas.origem !== null;
   gravar(primeiro ? { ...comNovos, emEscala: true } : comNovos, { selecao: novos.map((e) => e.id), painel: null, ferramenta: 'selecionar', varios: false });

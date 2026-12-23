@@ -28,7 +28,12 @@ export const escreverNumero = (valor: number, casas = 2): string => valor.toFixe
 export const escreverMedida = (valor: number, casas = 2): string => `${escreverNumero(valor, casas)}m`;
 
 /** Número sem zeros sobrando: 0,5 em vez de 0,50. */
-export const escreverCurto = (valor: number): string => String(Number(valor.toFixed(3))).replace('.', ',');
+export function escreverCurto(valor: number): string {
+  // O milímetro só aparece em objeto pequeno ou quando é exato, isto é, digitado. No que foi arrastado com o
+  // dedo ele não quer dizer nada.
+  const exato = Math.abs(valor * 1000 - Math.round(valor * 1000)) < 1e-6;
+  return String(Number(valor.toFixed(exato || Math.abs(valor) < 0.1 ? 3 : 2))).replace('.', ',');
+}
 
 /** Lê um ângulo em graus, de -360 a 360. */
 export function lerGraus(texto: string): number | null {

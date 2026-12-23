@@ -3,7 +3,7 @@
 import { metrosPorMm } from './escala.ts';
 import { direcao, distancia, vetorial } from './geometria.ts';
 import { escreverMedida } from './numeros.ts';
-import { comprimento, medidaDigitada, paredesLigadas, sentido } from './paredes.ts';
+import { comprimento, medidaDigitada, paredesEmSequencia, paredesLigadas, sentido, voltaFechada } from './paredes.ts';
 import { type Cota, type Croqui, doTipo, type Medida, type Parede, visivel } from './tipos.ts';
 
 export type Medivel = Parede | Cota;
@@ -52,10 +52,11 @@ export const temMedidaDigitada = (croqui: Croqui): boolean => mediveis(croqui).s
 const PARALELAS = Math.sin((3 * Math.PI) / 180);
 
 /**
- * Paredes que faltam medir para o croqui poder ter escala. Em cada conjunto de paredes ligadas, cada direção
- * precisa de ao menos uma medida digitada: com a largura medida e o comprimento inventado pelo modelo, o
- * desenho não está em escala. A distância digitada de um objeto até a parede não conta, porque não diz o
- * tamanho do cômodo.
+ * Paredes que faltam medir para o croqui poder ter escala. Em cada cômodo, cada direção precisa de ao menos uma
+ * medida digitada: com a largura medida e o comprimento inventado pelo modelo, o desenho não está em escala. A
+ * medida de um cômodo não vale para o cômodo ao lado. Já a divisória, uma parede só apoiada em outras, não
+ * forma cômodo: valem as medidas da casa. A distância digitada de um objeto até a parede não conta, porque não
+ * diz o tamanho do cômodo.
  */
 export const paredesPorMedir = lembrar((croqui): Parede[] => {
   const paredes = doTipo(croqui.elementos, 'parede');
@@ -64,15 +65,19 @@ export const paredesPorMedir = lembrar((croqui): Parede[] => {
   const faltam: Parede[] = [];
   for (const w of paredes) {
     if (vistas.has(w.id)) continue;
-    const grupo = paredesLigadas(paredes, w.id);
-    const ids = new Set(grupo.map((v) => v.id));
-    ids.forEach((id) => vistas.add(id));
-    const medidas = [
-      ...grupo.filter((v) => medidaDigitada(v.medida)).map(sentido),
-      ...cotas.filter((c) => c.a.ancora && c.b.ancora && ids.has(c.a.ancora.id) && ids.has(c.b.ancora.id)).map((c) => direcao(c.a, c.b)),
-    ];
+    const comodo = paredesEmSequencia(paredes, w.id);
+    comodo.forEach((v) => vistas.add(v.id));
+    const casa = paredesLigadas(paredes, w.id);
+    const valem = comodo.length === 1 ? casa : comodo;
+    // Num trecho aberto, vale a distância até as paredes em que ele se apoia; num cômodo fechado, só a de dentro.
+    const ate = voltaFechada(paredes, w.id) ? comodo : casa;
+    const mede = (c: Cota) => {
+      const pontas = [c.a.ancora?.id, c.b.ancora?.id];
+      return pontas.every((id) => ate.some((v) => v.id === id)) && pontas.some((id) => valem.some((v) => v.id === id));
+    };
+    const medidas = [...valem.filter((v) => medidaDigitada(v.medida)).map(sentido), ...cotas.filter(mede).map((c) => direcao(c.a, c.b))];
     // A maior de cada direção é a que mais importa medir.
-    for (const v of [...grupo].sort((x, y) => comprimento(y) - comprimento(x))) {
+    for (const v of [...comodo].sort((x, y) => comprimento(y) - comprimento(x))) {
       if (medidas.some((d) => Math.abs(vetorial(d, sentido(v))) < PARALELAS)) continue;
       faltam.push(v);
       medidas.push(sentido(v));
