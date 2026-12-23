@@ -14,8 +14,8 @@ Ferramenta independente, sem vínculo com nenhuma instituição.
 
 ## Incluir ou trocar símbolos
 
-Os símbolos são arquivos SVG em `public/biblioteca`. Veja como fazer em
-[`public/biblioteca/LEIA-ME.md`](public/biblioteca/LEIA-ME.md).
+Os símbolos são arquivos SVG em `biblioteca`. Veja como fazer em
+[`biblioteca/LEIA-ME.md`](biblioteca/LEIA-ME.md).
 
 ## Desenvolvimento
 

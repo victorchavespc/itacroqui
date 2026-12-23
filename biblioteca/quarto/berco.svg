@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 130" fill="#fff" stroke="#15181b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="1" y="1" width="68" height="128" rx="3"/>
+  <rect x="7" y="7" width="56" height="116" rx="4"/>
+  <path fill="none" stroke-width="1" d="M1 12H7M63 12H69M1 21H7M63 21H69M1 30H7M63 30H69M1 39H7M63 39H69M1 48H7M63 48H69M1 57H7M63 57H69M1 66H7M63 66H69M1 75H7M63 75H69M1 84H7M63 84H69M1 93H7M63 93H69M1 102H7M63 102H69M1 111H7M63 111H69M1 120H7M63 120H69"/>
+  <rect x="17" y="13" width="36" height="20" rx="6"/>
+</svg>

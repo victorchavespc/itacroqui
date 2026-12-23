@@ -82,12 +82,13 @@ site com um roteiro curto de teste e **parar** para o dono testar.
 
 - `src/dominio`: cálculos puros, sem tela. Tudo aqui tem teste em `testes/unidade`.
 - `src/desenho`: desenha o croqui num canvas (tela, miniatura e exportação).
-- `src/biblioteca`: lê `public/biblioteca/manifest.json` e transforma SVG em traço.
+- `src/biblioteca`: lê `biblioteca/manifest.json` e transforma SVG em traço.
 - `src/armazenamento`: IndexedDB, arquivo `.croqui` e fotos.
 - `src/exportacao`: PNG com 300 dpi, copiar, baixar, compartilhar.
 - `src/editor`: palco, ferramentas, gestos e painéis.
 - `src/telas`: início, novo croqui, exportar.
-- `public/biblioteca`: símbolos e cômodos prontos. Como incluir: `public/biblioteca/LEIA-ME.md`.
+- `biblioteca`: símbolos e cômodos prontos, embutidos no site na publicação (nenhum símbolo é buscado
+  depois, então nenhum falta na imagem por causa da internet). Como incluir: `biblioteca/LEIA-ME.md`.
 
 Nomes do domínio em português (parede, vestigio, cota, folha), no código e na interface.
 
