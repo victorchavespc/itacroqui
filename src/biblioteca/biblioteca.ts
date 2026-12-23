@@ -83,6 +83,12 @@ export function arteDoSimbolo(id: string): Arte | null {
   return arte;
 }
 
+/** Endereço para mostrar o símbolo numa lista. */
+export function miniaturaDoSimbolo(s: Simbolo): string {
+  const codigo = codigos[`/biblioteca/${s.arquivo}`];
+  return codigo === undefined ? fotos[`/biblioteca/${s.arquivo}`]! : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(codigo)}`;
+}
+
 const semAcento = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Busca sem depender de acento nem de maiúscula. */

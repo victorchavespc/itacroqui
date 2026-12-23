@@ -1,6 +1,6 @@
 // Desenha cada tipo de elemento do croqui.
 import { acharSimbolo } from '../biblioteca/biblioteca.ts';
-import { caixaDoElemento, cantosDoObjeto } from '../dominio/caixas.ts';
+import { caixaDoElemento, cantosDoNorte, cantosDoObjeto } from '../dominio/caixas.ts';
 import { cantosGirados, direcao, distancia, distanciaAoSegmento, meio, type Ponto, soma, sub, vezes } from '../dominio/geometria.ts';
 import { fontesInformadas, medidaNoDesenho, temEscala, textoDaMedida } from '../dominio/medidas.ts';
 import {
@@ -403,6 +403,7 @@ export function contornoDoElemento(croqui: Croqui, e: Elemento, pincel: Pick<Pin
     const t = medidasDoTexto(e, pincel.amb);
     return cantosGirados(e, t.largura, t.altura, e.giro);
   }
+  if (e.tipo === 'norte') return cantosDoNorte(e, pincel.amb.mm);
   if (e.tipo === 'abertura') {
     const w = croqui.elementos.find((x): x is Parede => x.id === e.parede && x.tipo === 'parede');
     if (!w) return [];

@@ -39,13 +39,16 @@ export function desenharFolha(
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, LARGURA, m.alturaTotal * POR_MM);
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, LARGURA, m.alturaDoDesenho * POR_MM);
-  ctx.clip();
-  desenharElementos(pincel, croqui);
-  ctx.restore();
   ctx.translate(0, m.alturaDoDesenho * POR_MM);
   desenharRodape(pincel, m.rodape);
+  ctx.restore();
+  // No editor, o que está sendo arrastado para fora continua à vista; ao soltar, a folha cresce.
+  if (!edicao) {
+    ctx.beginPath();
+    ctx.rect(0, 0, LARGURA, m.alturaDoDesenho * POR_MM);
+    ctx.clip();
+  }
+  desenharElementos(pincel, croqui);
   ctx.restore();
 }
 

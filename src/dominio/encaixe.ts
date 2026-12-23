@@ -32,7 +32,7 @@ export interface PontoEncaixado {
   guias: Guia[];
 }
 
-interface OpcoesDoPonto {
+export interface OpcoesDoPonto {
   /** De onde a linha sai: liga o encaixe em ângulos de 45° e no pé da perpendicular. */
   origem?: Ponto;
   ancoraDaOrigem?: Ancora;

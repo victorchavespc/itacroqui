@@ -1,5 +1,5 @@
 // Quanto espaço cada elemento ocupa, contando textos, marcadores e cotas. É o que faz a folha crescer.
-import { type Caixa, caixaDosPontos, cantosGirados, crescerCaixa, type Ponto, unirCaixas } from './geometria.ts';
+import { type Caixa, caixaDosPontos, cantosGirados, crescerCaixa, girar, type Ponto, soma, unirCaixas, vezes } from './geometria.ts';
 import { fontesInformadas, medidaNoDesenho, temEscala, textoDaMedida } from './medidas.ts';
 import {
   type Ambiente,
@@ -17,7 +17,6 @@ import {
 } from './papel.ts';
 import { corpoDaParede, pontoNaParede, paraFora } from './paredes.ts';
 import { type Croqui, type Elemento, type Parede, visivel } from './tipos.ts';
-import { soma, vezes } from './geometria.ts';
 
 /** Cantos do desenho do objeto, já com o tamanho mínimo de vestígio. */
 export function cantosDoObjeto(
@@ -30,6 +29,13 @@ export function cantosDoObjeto(
 
 function pontosDaCota(d: DesenhoDaCota, texto: string, amb: Ambiente): Ponto[] {
   return [d.p, d.q, ...d.chamadas.flat(), ...cantosDoTexto(d.texto, amb.medirTexto(texto, COTA_TEXTO_MM, 600), COTA_TEXTO_MM, d.giro, amb.mm)];
+}
+
+/** Cantos do retângulo que contém a seta e a letra N. */
+export function cantosDoNorte(e: Ponto & { giro: number }, mm: number): Ponto[] {
+  const { raio, topo } = NORTE_MM;
+  const centro = soma(e, girar({ x: 0, y: ((raio - topo) / 2) * mm }, e.giro));
+  return cantosGirados(centro, 2 * raio * mm, (raio + topo) * mm, e.giro);
 }
 
 export function caixaDoElemento(croqui: Croqui, e: Elemento, amb: Ambiente): Caixa | null {
@@ -74,10 +80,8 @@ export function caixaDoElemento(croqui: Croqui, e: Elemento, amb: Ambiente): Cai
       const t = medidasDoTexto(e, amb);
       return caixaDosPontos(cantosGirados(e, t.largura, t.altura, e.giro));
     }
-    case 'norte': {
-      const { raio, topo } = NORTE_MM;
-      return { x: e.x - topo * mm, y: e.y - topo * mm, largura: 2 * topo * mm, altura: (topo + Math.max(raio, e.giro === 0 ? raio : topo)) * mm };
-    }
+    case 'norte':
+      return caixaDosPontos(cantosDoNorte(e, mm));
   }
 }
 

@@ -1,9 +1,9 @@
 // Regras de apresentação das medidas. É aqui que se garante que uma medida calculada nunca aparece como
 // aferida e que um croqui sem calibração não mostra número tirado do desenho.
 import { metrosPorMm } from './escala.ts';
-import { distancia } from './geometria.ts';
+import { direcao, distancia, vetorial } from './geometria.ts';
 import { escreverMedida } from './numeros.ts';
-import { comprimento, medidaDigitada, paredesLigadas } from './paredes.ts';
+import { comprimento, medidaDigitada, paredesLigadas, sentido } from './paredes.ts';
 import { type Cota, type Croqui, doTipo, type Medida, type Parede, visivel } from './tipos.ts';
 
 export type Medivel = Parede | Cota;
@@ -48,27 +48,37 @@ export const divergencias = lembrar((croqui): Divergencia[] => {
 
 export const temMedidaDigitada = (croqui: Croqui): boolean => mediveis(croqui).some((e) => e.medida.tipo !== 'calculada');
 
+/** Duas direções a menos de 3 graus uma da outra são a mesma. */
+const PARALELAS = Math.sin((3 * Math.PI) / 180);
+
 /**
- * Conjuntos de paredes ligadas entre si sem nenhuma medida digitada. O tamanho deles foi inventado pelo
- * modelo ou pela mão, então o croqui não pode afirmar que está em escala. A distância digitada de um objeto
- * até a parede não conta: ela não diz o tamanho do cômodo.
+ * Paredes que faltam medir para o croqui poder ter escala. Em cada conjunto de paredes ligadas, cada direção
+ * precisa de ao menos uma medida digitada: com a largura medida e o comprimento inventado pelo modelo, o
+ * desenho não está em escala. A distância digitada de um objeto até a parede não conta, porque não diz o
+ * tamanho do cômodo.
  */
-export const comodosSemMedida = lembrar((croqui): Parede[][] => {
+export const paredesPorMedir = lembrar((croqui): Parede[] => {
   const paredes = doTipo(croqui.elementos, 'parede');
   const cotas = doTipo(croqui.elementos, 'cota').filter((c) => c.medida.tipo !== 'calculada');
   const vistas = new Set<string>();
-  const sem: Parede[][] = [];
+  const faltam: Parede[] = [];
   for (const w of paredes) {
     if (vistas.has(w.id)) continue;
     const grupo = paredesLigadas(paredes, w.id);
-    grupo.forEach((v) => vistas.add(v.id));
     const ids = new Set(grupo.map((v) => v.id));
-    const medido =
-      grupo.some((v) => medidaDigitada(v.medida)) ||
-      cotas.some((c) => c.a.ancora && c.b.ancora && ids.has(c.a.ancora.id) && ids.has(c.b.ancora.id));
-    if (!medido) sem.push(grupo);
+    ids.forEach((id) => vistas.add(id));
+    const medidas = [
+      ...grupo.filter((v) => medidaDigitada(v.medida)).map(sentido),
+      ...cotas.filter((c) => c.a.ancora && c.b.ancora && ids.has(c.a.ancora.id) && ids.has(c.b.ancora.id)).map((c) => direcao(c.a, c.b)),
+    ];
+    // A maior de cada direção é a que mais importa medir.
+    for (const v of grupo.toSorted((x, y) => comprimento(y) - comprimento(x))) {
+      if (medidas.some((d) => Math.abs(vetorial(d, sentido(v))) < PARALELAS)) continue;
+      faltam.push(v);
+      medidas.push(sentido(v));
+    }
   }
-  return sem;
+  return faltam;
 });
 
 /** Há foto ou planta ainda não calibrada? A calibração chega na fase 2; até lá, imagem é sempre ilustrativa. */
@@ -80,7 +90,7 @@ export type MotivoSemEscala = 'nao-declarada' | 'sem-medida' | 'imagem' | 'diver
 export const motivosSemEscala = lembrar((croqui): MotivoSemEscala[] => {
   const motivos: MotivoSemEscala[] = [];
   if (temImagemSemCalibrar(croqui)) motivos.push('imagem');
-  if (!temMedidaDigitada(croqui) || comodosSemMedida(croqui).length > 0) motivos.push('sem-medida');
+  if (!temMedidaDigitada(croqui) || paredesPorMedir(croqui).length > 0) motivos.push('sem-medida');
   if (divergencias(croqui).length > 0) motivos.push('divergencia');
   if (!croqui.emEscala) motivos.push('nao-declarada');
   return motivos;

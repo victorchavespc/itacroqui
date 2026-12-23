@@ -5,6 +5,9 @@ import { z } from 'zod';
 
 export const VERSAO_DO_FORMATO = 1;
 
+// O zod geraria código na hora para validar mais depressa, e a política de segurança do site não permite isso.
+z.config({ jitless: true });
+
 const numero = z.number().finite();
 const positivo = numero.positive();
 const ponto = z.object({ x: numero, y: numero });

@@ -7,6 +7,7 @@ import {
   medidaNoDesenho,
   motivosSemEscala,
   notasDasMedidas,
+  paredesPorMedir,
   temEscala,
   textoDaMedida,
 } from '../../src/dominio/medidas.ts';
@@ -14,6 +15,8 @@ import { type Cota, esquemaCroqui, esquemaMedida, type Medida, type Parede } fro
 import { aferida, calculada, comodo, cota, croquiCom, informada, vestigio } from './apoio.ts';
 
 const comLargura = (medida: Medida = aferida(4)) => comodo().map((w) => (w.id === 'norte' ? { ...w, medida, mostrarMedida: true } : w));
+/** Largura e comprimento digitados. */
+const medido = (largura: Medida = aferida(4)) => comLargura(largura).map((w) => (w.id === 'oeste' ? { ...w, medida: aferida(3), mostrarMedida: true } : w));
 
 describe('calculada nunca passa por aferida', () => {
   it('não existe lugar no arquivo para gravar o valor calculado', () => {
@@ -35,7 +38,7 @@ describe('calculada nunca passa por aferida', () => {
 
   it('informada leva asterisco e a fonte vai para a nota', () => {
     const c = croquiCom([
-      ...comLargura(informada(4, 'planta do imóvel')),
+      ...medido(informada(4, 'planta do imóvel')),
       cota('c1', 0, 0, 0, 3, informada(3, 'manual')),
       cota('c2', 0, 0, 4, 0, informada(4, 'planta do imóvel')),
     ], { emEscala: true });
@@ -55,9 +58,9 @@ describe('calculada nunca passa por aferida', () => {
 
   it('a nota de medida calculada só entra quando há uma na imagem', () => {
     const nota = '≈ medida calculada pelo desenho, não aferida no local';
-    expect(notasDasMedidas(croquiCom([...comLargura(), cota('c', 0, 0, 1, 1)], { emEscala: true }))).toEqual([nota]);
-    expect(notasDasMedidas(croquiCom([...comLargura(), cota('c', 0, 0, 1, 1)]))).toEqual([]);
-    expect(notasDasMedidas(croquiCom(comLargura(), { emEscala: true }))).toEqual([]);
+    expect(notasDasMedidas(croquiCom([...medido(), cota('c', 0, 0, 1, 1)], { emEscala: true }))).toEqual([nota]);
+    expect(notasDasMedidas(croquiCom([...medido(), cota('c', 0, 0, 1, 1)]))).toEqual([]);
+    expect(notasDasMedidas(croquiCom(medido(), { emEscala: true }))).toEqual([]);
   });
 });
 
@@ -66,26 +69,34 @@ describe('quando existe escala', () => {
     expect(temEscala(criarCroqui('interno', 'x'))).toBe(false);
   });
 
-  it('precisa de pelo menos uma medida digitada', () => {
+  it('precisa da medida digitada nas duas direções do cômodo', () => {
     expect(motivosSemEscala(croquiCom(comodo(), { emEscala: true }))).toEqual(['sem-medida']);
-    expect(temEscala(croquiCom(comLargura(), { emEscala: true }))).toBe(true);
+    expect(motivosSemEscala(croquiCom(comLargura(), { emEscala: true }))).toEqual(['sem-medida']);
+    expect(temEscala(croquiCom(medido(), { emEscala: true }))).toBe(true);
+  });
+
+  it('aponta qual parede falta medir', () => {
+    expect(paredesPorMedir(croquiCom(comodo())).map((w) => w.id)).toEqual(['norte', 'leste']);
+    expect(paredesPorMedir(croquiCom(comLargura())).map((w) => w.id)).toEqual(['leste']);
+    expect(paredesPorMedir(croquiCom(medido()))).toEqual([]);
   });
 
   it('cômodo sem medida própria não pega carona na medida de outro', () => {
     const outro = comodo().map((w) => ({ ...w, id: `b-${w.id}`, a: { x: w.a.x + 9, y: w.a.y }, b: { x: w.b.x + 9, y: w.b.y } }));
-    expect(motivosSemEscala(croquiCom([...comLargura(), ...outro], { emEscala: true }))).toEqual(['sem-medida']);
+    expect(motivosSemEscala(croquiCom([...medido(), ...outro], { emEscala: true }))).toEqual(['sem-medida']);
     const doVestigio: Cota = { ...cota('c', 0, 1, 1, 1, aferida(1)), a: { x: 0, y: 1, ancora: { id: 'oeste', ponto: 'pe' } }, b: { x: 1, y: 1, ancora: { id: 'v', ponto: 'c' } } };
     expect(motivosSemEscala(croquiCom([...comodo(), vestigio('v', 1), doVestigio], { emEscala: true }))).toEqual(['sem-medida']);
     const entreParedes: Cota = { ...cota('c', 0, 1, 4, 1, aferida(4)), a: { x: 0, y: 1, ancora: { id: 'oeste', ponto: 'pe' } }, b: { x: 4, y: 1, ancora: { id: 'leste', ponto: 'pe' } } };
-    expect(temEscala(croquiCom([...comodo(), entreParedes], { emEscala: true }))).toBe(true);
+    const soOeste = comodo().map((w) => (w.id === 'oeste' ? { ...w, medida: aferida(3) } : w));
+    expect(temEscala(croquiCom([...soOeste, entreParedes], { emEscala: true }))).toBe(true);
   });
 
   it('precisa da declaração do Perito', () => {
-    expect(motivosSemEscala(croquiCom(comLargura()))).toEqual(['nao-declarada']);
+    expect(motivosSemEscala(croquiCom(medido()))).toEqual(['nao-declarada']);
   });
 
   it('cai quando uma medida digitada não bate com o desenho', () => {
-    const c = croquiCom([...comLargura(), cota('c', 0, 0, 2, 0, aferida(2.5))], { emEscala: true });
+    const c = croquiCom([...medido(), cota('c', 0, 0, 2, 0, aferida(2.5))], { emEscala: true });
     expect(motivosSemEscala(c)).toEqual(['divergencia']);
     expect(divergencias(c)).toMatchObject([{ digitada: 2.5, noDesenho: 2 }]);
   });
