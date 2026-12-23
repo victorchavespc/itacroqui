@@ -11,7 +11,6 @@ import {
   distanciaAoSegmento,
   escalar,
   grausDe,
-  meio,
   type Ponto,
   projetar,
   soma,
@@ -248,4 +247,36 @@ export function encaixarAbertura(croqui: Croqui, p: Ponto, largura: number, tol:
   return { parede: w.id, posicao: prenderNaParede(w, posicao, largura), distancia: d };
 }
 
-export const centroDaParede = (w: Parede): Ponto => meio(w.a, w.b);
+/**
+ * Encosta um cômodo em outro. Duas paredes de costas uma para a outra viram uma só (a face interna de uma
+ * coincide com a externa da outra); duas viradas para o mesmo lado ficam alinhadas.
+ */
+export function encaixarParedes(croqui: Croqui, ids: readonly string[], d: Ponto, tol: number): Correcao {
+  const paredes = doTipo(croqui.elementos, 'parede');
+  const moveis = paredes.filter((w) => ids.includes(w.id));
+  const fixas = paredes.filter((w) => !ids.includes(w.id) && visivel(croqui, w));
+  let total: Ponto = { x: 0, y: 0 };
+  const guias: Guia[] = [];
+  const usados: Ponto[] = [];
+  for (let vez = 0; vez < 2; vez++) {
+    let melhor: { ir: Ponto; d: number; n: Ponto; m: Parede; f: Parede } | null = null;
+    for (const m of moveis) {
+      const n = paraFora(m);
+      if (usados.some((u) => Math.abs(escalar(u, n)) > 0.5)) continue;
+      for (const f of fixas) {
+        const lado = escalar(paraFora(f), n);
+        if (Math.abs(lado) < 0.999) continue;
+        const alvo = lado < 0 ? soma(f.a, vezes(paraFora(f), f.espessura)) : f.a;
+        const falta = escalar(sub(alvo, soma(soma(m.a, d), total)), n);
+        // Parede alinhada só interessa se as duas estiverem por perto.
+        const perto = Math.min(...[m.a, m.b].map((p) => distanciaAoSegmento(soma(soma(p, d), total), f.a, f.b))) < tol * 12;
+        if (Math.abs(falta) < tol && perto && (!melhor || Math.abs(falta) < melhor.d)) melhor = { ir: vezes(n, falta), d: Math.abs(falta), n, m, f };
+      }
+    }
+    if (!melhor) break;
+    total = soma(total, melhor.ir);
+    usados.push(melhor.n);
+    guias.push({ a: melhor.f.a, b: melhor.f.b });
+  }
+  return { dx: total.x, dy: total.y, guias };
+}

@@ -71,6 +71,15 @@ describe('quando existe escala', () => {
     expect(temEscala(croquiCom(comLargura(), { emEscala: true }))).toBe(true);
   });
 
+  it('cômodo sem medida própria não pega carona na medida de outro', () => {
+    const outro = comodo().map((w) => ({ ...w, id: `b-${w.id}`, a: { x: w.a.x + 9, y: w.a.y }, b: { x: w.b.x + 9, y: w.b.y } }));
+    expect(motivosSemEscala(croquiCom([...comLargura(), ...outro], { emEscala: true }))).toEqual(['sem-medida']);
+    const doVestigio: Cota = { ...cota('c', 0, 1, 1, 1, aferida(1)), a: { x: 0, y: 1, ancora: { id: 'oeste', ponto: 'pe' } }, b: { x: 1, y: 1, ancora: { id: 'v', ponto: 'c' } } };
+    expect(motivosSemEscala(croquiCom([...comodo(), vestigio('v', 1), doVestigio], { emEscala: true }))).toEqual(['sem-medida']);
+    const entreParedes: Cota = { ...cota('c', 0, 1, 4, 1, aferida(4)), a: { x: 0, y: 1, ancora: { id: 'oeste', ponto: 'pe' } }, b: { x: 4, y: 1, ancora: { id: 'leste', ponto: 'pe' } } };
+    expect(temEscala(croquiCom([...comodo(), entreParedes], { emEscala: true }))).toBe(true);
+  });
+
   it('precisa da declaração do Perito', () => {
     expect(motivosSemEscala(croquiCom(comLargura()))).toEqual(['nao-declarada']);
   });
