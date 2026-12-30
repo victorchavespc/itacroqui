@@ -1,5 +1,6 @@
 // Monta a cena a partir do croqui. O piso é o próprio desenho; o que tem altura vira peça.
 import {
+  Box3,
   BufferGeometry,
   type CanvasTexture,
   CircleGeometry,
@@ -22,6 +23,7 @@ import { ambienteDe, fonte } from '../desenho/ambiente.ts';
 import { AMARELO } from '../desenho/cores.ts';
 import { desenharElementos } from '../desenho/elementos.ts';
 import { LARGURA, Pincel } from '../desenho/pincel.ts';
+import { caixaDoElemento } from '../dominio/caixas.ts';
 import { tamanhoDesenhado } from '../dominio/papel.ts';
 import { CAMADA_DO_TIPO, type Croqui, doTipo, type Elemento, type SimboloNoCroqui, type Vestigio } from '../dominio/tipos.ts';
 import { ALTURA_DA_LINHA, ALTURA_DA_PAREDE, PAREDE_BAIXA, veiculoDoSimbolo } from '../dominio/volumes.ts';
@@ -123,6 +125,22 @@ export class Cena {
     this.erguerParedes();
     this.iluminar();
     this.nomes.visible = ajustes.nomes;
+  }
+
+  /** Extremos do que está desenhado, com altura e tudo: é o que a câmera precisa mostrar. Medidas e textos não contam. */
+  extremos(): Vector3[] {
+    const { croqui, solidos, muros } = this;
+    const amb = ambienteDe(croqui);
+    const caixas = [...solidos.children, ...(muros.children.length > 0 ? [muros] : [])].map((o) => new Box3().setFromObject(o));
+    for (const e of this.noPiso) {
+      const c = e.tipo === 'cota' || e.tipo === 'texto' || e.tipo === 'norte' || e.tipo === 'referencia' ? null : caixaDoElemento(croqui, e, amb);
+      if (c) caixas.push(new Box3(new Vector3(c.x, 0, c.y), new Vector3(c.x + c.largura, 0, c.y + c.altura)));
+    }
+    if (caixas.length === 0) {
+      const f = croqui.folha;
+      caixas.push(new Box3(new Vector3(f.x, 0, f.y), new Vector3(f.x + f.largura, 0, f.y + f.altura)));
+    }
+    return caixas.flatMap(({ min, max }) => [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => new Vector3(x, y, z)))));
   }
 
   /** O que tem altura vira peça; o resto continua desenhado no piso. */

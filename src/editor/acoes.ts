@@ -400,7 +400,7 @@ export function etiquetar(id: string, ligar: boolean): void {
   const croqui = croquiAtual();
   gravar(
     trocar<SimboloNoCroqui>(croqui, id, (e) => {
-      if (ligar) return comEtiqueta(croqui, e, acharSimbolo(e.simbolo)?.etiqueta ?? 'O', ambienteDe(croqui));
+      if (ligar) return comEtiqueta(croqui, e, acharSimbolo(e.simbolo)?.etiqueta ?? 'P', ambienteDe(croqui));
       const { etiqueta: _, ...sem } = e;
       return sem;
     }),

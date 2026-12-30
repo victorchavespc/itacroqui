@@ -1,5 +1,5 @@
 // Câmeras, gestos e fotografia da vista 3D. Só desenha quando algo muda, para não gastar bateria.
-import { MathUtils, NoToneMapping, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3, WebGLRenderer } from 'three';
+import { Box3, MathUtils, NoToneMapping, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { fonte } from '../desenho/ambiente.ts';
 import type { Croqui } from '../dominio/tipos.ts';
@@ -7,6 +7,9 @@ import type { PontoDeVista } from '../dominio/volumes.ts';
 import { type Ajustes, Cena } from './cena.ts';
 
 export type Vista = 'cima' | 'inclinada' | 'olhos' | 'volante';
+
+/** Quanto da imagem o desenho ocupa. */
+const OCUPA = 0.9;
 
 /** Distância focal, em milímetros, como numa câmera de filme de 35 mm. */
 export const LENTES = [24, 35, 50, 85] as const;
@@ -111,21 +114,36 @@ export class Visor {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Chega o mais perto que dá sem cortar nada do que está desenhado. */
   private enquadrar(): void {
-    const { centro, croqui } = this.cena;
-    const t = Math.tan(MathUtils.degToRad(this.camera.fov / 2));
-    const { largura, altura } = croqui.folha;
-    if (this.vista === 'cima') {
-      const longe = Math.max(altura / 2 / t, largura / 2 / t / this.camera.aspect) * 1.06;
-      // Um nada para baixo da folha, para o alto da folha ficar no alto da tela.
-      this.camera.position.set(centro.x, longe, centro.z + longe * 0.0005);
-    } else {
-      // Vista a 42 graus, a folha encurta na altura; o que está em pé precisa de uma folga.
-      const longe = Math.max((altura * 0.72 + 2) / 2 / t, largura / 2 / t / this.camera.aspect) * 1.1 + altura * (this.camera.aspect > 1 ? 0.3 : 0.12);
-      const [a, b] = [MathUtils.degToRad(42), MathUtils.degToRad(this.camera.aspect > 1 ? -28 : -14)];
-      this.camera.position.set(centro.x + longe * Math.cos(a) * Math.sin(b), longe * Math.sin(a), centro.z + longe * Math.cos(a) * Math.cos(b));
+    const deCima = this.vista === 'cima';
+    const [a, b] = [MathUtils.degToRad(42), MathUtils.degToRad(this.camera.aspect > 1 ? -28 : -14)];
+    // Um nada para baixo da folha, para o alto da folha ficar no alto da tela.
+    const para = deCima ? new Vector3(0, 1, 0.0005).normalize() : new Vector3(Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b));
+    const direita = new Vector3(0, 1, 0).cross(para).normalize();
+    const acima = para.clone().cross(direita);
+    const ty = Math.tan(MathUtils.degToRad(this.camera.fov / 2)) * OCUPA;
+    const tx = ty * this.camera.aspect;
+    const pontos = this.cena.extremos();
+    const alvo = new Box3().setFromPoints(pontos).getCenter(new Vector3());
+    let longe = 0;
+    // De perto, o que está na frente parece maior: o meio do que se vê não é o meio do desenho. Três voltas bastam.
+    for (let volta = 0; volta < 4; volta++) {
+      const vistos = pontos.map((p) => {
+        const v = p.clone().sub(alvo);
+        return { x: v.dot(direita), y: v.dot(acima), z: v.dot(para) };
+      });
+      longe = Math.max(1, ...vistos.map(({ x, y, z }) => Math.max(Math.abs(x) / tx, Math.abs(y) / ty) + z));
+      if (volta === 3) break;
+      const meio = (eixo: 'x' | 'y') => {
+        const l = vistos.map((v) => v[eixo] / (longe - v.z));
+        return ((Math.min(...l) + Math.max(...l)) / 2) * longe;
+      };
+      alvo.addScaledVector(direita, meio('x')).addScaledVector(acima, meio('y'));
     }
-    this.orbita.target.copy(centro);
+    this.camera.position.copy(alvo).addScaledVector(para, longe);
+    // Gira em volta de um ponto do piso.
+    this.orbita.target.copy(alvo).addScaledVector(para, -alvo.y / para.y);
     this.orbita.maxDistance = this.cena.raio * 12;
     this.orbita.minDistance = 0.8;
     this.orbita.update();

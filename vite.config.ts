@@ -58,6 +58,6 @@ export default defineConfig({
   plugins: [react(), politica, semInternet],
   define: { __VERSAO__: JSON.stringify(versao()), __MARCA__: JSON.stringify(MARCA) },
   // iPhone com iOS 15.4 em diante.
-  build: { target: ['safari15.4', 'chrome100', 'firefox100'], chunkSizeWarningLimit: 900 },
+  build: { target: ['safari15.4', 'chrome100', 'firefox100'], chunkSizeWarningLimit: 1300 },
   test: { include: ['testes/unidade/**/*.test.ts'], environment: 'node' },
 });

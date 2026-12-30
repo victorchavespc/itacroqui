@@ -212,7 +212,7 @@ export function Inicio() {
             {croquis.length > MUITOS && (
               <label className="busca">
                 <Icone nome="busca" tamanho={20} />
-                <input type="search" value={busca} placeholder="Buscar por título, referência ou município" aria-label="Buscar croqui" onChange={(e) => setBusca(e.target.value)} />
+                <input type="search" value={busca} placeholder="Buscar croqui" aria-label="Buscar croqui" onChange={(e) => setBusca(e.target.value)} />
               </label>
             )}
             {achados.length === 0 && <p className="nota">Nenhum croqui com “{busca.trim()}”.</p>}

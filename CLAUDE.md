@@ -65,6 +65,10 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
   das fotografias e com a ficha de acompanhamento.
 - Um objeto, como um veículo, pode ser numerado: entra na legenda e na tabela e pode ser amarrado.
 - Tabela para o Word: nº, descrição e amarração, em Arial 10, com os pontos fixos embaixo.
+- Etiqueta (V1, V2...) identifica o veículo no desenho e na legenda e não se mistura com o número dos vestígios. Nas vias
+  ela entra sozinha; depois disso nunca muda sozinha. Quem recebe número perde a etiqueta.
+- A descrição da etiqueta junta só o que o Perito escolheu: nome, cor e posição.
+- Tombado, capotado, cor e ocupantes são escolha do Perito. "Sítio de colisão" é uma marca que ele põe; o site nunca a calcula.
 - Vestígio pequeno (estojo, projétil) usa tamanho mínimo no papel. Quando isso acontece em croqui com
   escala, o rodapé avisa que o símbolo está ampliado.
 
@@ -77,6 +81,23 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
   300 dpi: a imagem colada pode entrar em outro tamanho, e a tela avisa.
 - Título abaixo do desenho, `Croqui 01:` em negrito. Título e legenda podem ser desligados.
 - Sem brasão nem nome de instituição.
+- Três estilos, escolhidos em Exportar: técnico (o padrão), realista e à mão. Mudam só a aparência: lugares, medidas e
+  avisos são os mesmos. As cores realistas ficam em `data-real` nos SVG.
+- Fundo transparente e quadriculado são opções da imagem, desligadas de início. Alta definição tem mais pontos nos mesmos
+  16 cm, com limite de 16 milhões de pontos por causa do iPhone.
+- PDF em A4 escrito aqui mesmo (`src/exportacao/pdf.ts`), sem biblioteca: dados do caso que o Perito preencheu, imagem com
+  16 cm (ou o que couber) e a tabela de vestígios. Letra Helvetica, que todo leitor tem.
+- Os dados do caso ficam no aparelho e no arquivo `.croqui`, e só saem no PDF.
+- Quadriculado: o lado é em metros. Grudar nas linhas é opção à parte.
+- Girar o desenho inteiro não muda medida nenhuma. É recusado quando há vestígio medido pela horizontal da folha.
+
+**Vista em 3D** (pedida pelo dono depois da fase 2)
+- É ilustrativa: ninguém mediu as alturas. O aviso "Vista 3D ilustrativa, sem escala. Alturas não medidas." fica na tela e
+  dentro da foto, e não pode ser desligado.
+- Não tem animação nem movimento: mostra o que está no croqui, parado, onde o Perito pôs.
+- Corpo e pessoas são bonecos de uma cor só, sem rosto, ferimento ou sexo.
+- "De quem dirige" só vale para veículo em pé. A luz é só para dar volume: não representa a hora.
+- O three.js só é carregado ao abrir a vista.
 - Sinalização, veículo e marca comprida entram alinhados com a pista e inteiros dentro dela, sem passar do meio-fio nem
   cobrir canteiro ou ilha. É só o ponto de partida: o Perito gira e arrasta para onde quiser.
 
@@ -86,7 +107,9 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
   e lembra de fazer backup.
 - Arquivo `.croqui`: zip com `croqui.json` e a pasta `imagens/`. O campo `versao` permite migrar.
   Croqui salvo numa fase precisa abrir nas seguintes: `src/dominio/formato.ts` migra e `testes/exemplos` guarda um
-  croqui de cada versão. A fase 2 grava a versão 2.
+  croqui de cada versão. A fase 2 grava a versão 2; hoje se grava a versão 3.
+- Uso sem internet: `src/semInternet/sw.js` guarda só os arquivos do site. Com internet abre sempre a versão publicada; se a
+  rede demorar mais de 3,5 s, abre a guardada. Os croquis não passam por ali.
 - Foto enviada vira uma cópia reduzida e sem metadados (GPS, aparelho, data).
 
 **Interface**
@@ -94,6 +117,8 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
   croqui: na via entra Ponto fixo no lugar de Parede; no veículo, Texto.
 - Com um objeto selecionado, a barra de ferramentas dá lugar às ações dele.
 - Uma linha de ajuda acima da barra diz sempre o próximo passo.
+- Aparência clara, escura ou a do aparelho, em Ajuda. A folha é sempre branca. As cores do site são variáveis no começo de
+  `src/estilo.css`.
 
 **Técnica**
 - iPhone com iOS 15.4 em diante. O `tsconfig.json` acusa métodos de lista mais novos (`toSorted`, `findLast`),
@@ -104,10 +129,13 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
 ## Fases
 
 1. Editor, local interno, vestígios, cotas, salvar, PNG. **(pronta)**
-2. Vias, veículos, calibração de foto, amarração de vestígio, tabela para o Word. **(em teste pelo dono)**
-3. Corpo, trajetória de disparo (mostrar as telas antes de programar), área externa, PDF, offline.
+2. Vias, veículos, calibração de foto, amarração de vestígio, tabela para o Word. **(pronta)**
+   Depois dela, a pedido do dono, entrou o que o site CroquiTec tem: posições, cores e etiquetas de veículos, animais, muro,
+   cerca, estilos, quadriculado, PDF, 3D, aparência escura e uso sem internet. Só as funções: nenhum desenho, texto ou código
+   de lá. **(em teste pelo dono)**
+3. Corpo, trajetória de disparo (mostrar as telas antes de programar), área externa.
 
-Fora do escopo: 3D, IA, contas de usuário, colaboração em tempo real, geração do laudo.
+Fora do escopo: IA, contas de usuário, colaboração em tempo real, geração do laudo.
 
 Ao fim de cada fase: abrir o pull request, dizer o que tocar no GitHub para publicar, passar o link do
 site com um roteiro curto de teste e **parar** para o dono testar.
@@ -118,10 +146,12 @@ site com um roteiro curto de teste e **parar** para o dono testar.
 - `src/desenho`: desenha o croqui num canvas (tela, miniatura e exportação).
 - `src/biblioteca`: lê `biblioteca/manifest.json` e transforma SVG em traço.
 - `src/armazenamento`: IndexedDB, arquivo `.croqui` e fotos.
-- `src/exportacao`: PNG com 300 dpi, copiar, baixar, compartilhar.
+- `src/exportacao`: PNG com 300 dpi, PDF, copiar, baixar, compartilhar.
+- `src/tres`: vista em 3D. O que é cálculo puro está em `src/dominio/volumes.ts`.
+- `src/semInternet`: uso sem internet. Só existe no site pronto, não em desenvolvimento.
 - `src/editor`: palco, ferramentas, gestos e painéis.
 - `src/comum`: campos, ícones, avisos, endereço das telas e tamanho da tela.
-- `src/telas`: início, novo croqui, exportar.
+- `src/telas`: início, novo croqui, exportar, vista em 3D, ajuda.
 - `testes/exemplos`: croquis salvos em fases anteriores, sem dado de caso real.
 - `testes/e2e`: croquis montados no navegador. Um ponto do desenho é achado na tela por `data-origem`, em `.mesa`.
 - `biblioteca`: símbolos e cômodos prontos, embutidos no site na publicação (nenhum símbolo é buscado

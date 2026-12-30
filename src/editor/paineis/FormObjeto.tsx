@@ -64,7 +64,7 @@ export function EtiquetaDoObjeto({ croqui, e }: { croqui: Croqui; e: SimboloNoCr
   const noMeio = etiqueta && !etiqueta.dx && !etiqueta.dy;
   return (
     <>
-      <Interruptor rotulo="Etiqueta e nome na legenda" detalhe={etiqueta ? undefined : `Como ${s?.etiqueta ?? 'O'}1, V2`} ligado={!!etiqueta} aoMudar={(ligar) => etiquetar(e.id, ligar)} />
+      <Interruptor rotulo="Etiqueta e nome na legenda" detalhe={etiqueta ? undefined : `Para identificar no desenho, como ${s?.etiqueta ?? 'P'}1`} ligado={!!etiqueta} aoMudar={(ligar) => etiquetar(e.id, ligar)} />
       {etiqueta && (
         <>
           <div className="dupla">

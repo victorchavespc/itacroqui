@@ -42,6 +42,10 @@ anterior.
 | `naVia` | Como o símbolo entra quando é posto sobre uma via: `ao-longo`, `atravessado` ou `de-borda-a-borda` (estica até a largura da pista). |
 | `espelhavel` | `false` quando espelhar mudaria o significado (lado direito e esquerdo). |
 | `palavras` | Outras palavras que acham o símbolo na busca. |
+| `pintavel` | `true` para poder receber cor. As partes pintadas são marcadas no arquivo (veja abaixo). |
+| `etiqueta` | Letra da etiqueta que identifica o objeto na legenda, como o `V` de V1. |
+| `familia`, `variante` | O mesmo objeto em outra posição: `hatch` normal, tombado e capotado têm a mesma `familia`, e a `variante` é o nome da posição. A lista mostra só o primeiro. |
+| `escrito` | Aceita um texto curto no meio do desenho, como o número da placa de velocidade: `{"rotulo": "Velocidade na placa", "exemplo": "60", "tamanho": 0.42}`. |
 
 ## Vias e veículos prontos
 
@@ -59,7 +63,20 @@ Também estão no `manifest.json`, em listas próprias:
 - **Nada de caso real.** Este repositório é público.
 - **Nomes neutros**, que só descrevem: "Mancha", não "Mancha de sangue".
 - Vista de cima, com as costas do móvel no alto do desenho: é o lado que encosta na parede.
-- Só preto e branco, para o croqui valer impresso sem cor.
+- Desenhe só em preto, branco e cinza: o croqui precisa valer impresso sem cor.
+
+## Cores
+
+As cores não mudam o desenho em preto e branco. Elas entram por marcas dentro do arquivo `.svg`, que valem para a peça e
+para tudo o que estiver dentro dela:
+
+- `data-pintura="sim"`: esta peça recebe a cor que o Perito escolher (com `pintavel` no `manifest.json`).
+- `data-real="#c62828"` e `data-real-linha="#ffffff"`: cor do fundo e da linha no estilo Realista.
+
+## Vista em 3D
+
+Veículos em 3D são montados a partir das vistas de cima e de lado. Os outros objetos com altura estão em
+`src/tres/local.ts`. Símbolo que não está lá aparece desenhado no piso.
 
 O site desenha todas as linhas com a mesma espessura no papel, seja qual for o tamanho do símbolo. A
 linha principal é a do `stroke-width` escrito na primeira linha do arquivo; as mais finas são
