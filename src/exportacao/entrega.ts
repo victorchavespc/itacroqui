@@ -30,6 +30,9 @@ export const podeCopiarImagem = (): boolean => typeof ClipboardItem !== 'undefin
 /**
  * Copia a imagem. Recebe a promessa, e não o arquivo pronto, porque o Safari só aceita a cópia iniciada
  * no mesmo instante do toque.
+ *
+ * O navegador refaz a imagem ao copiar e tira dela os 300 dpi. Por isso o tamanho de quem cola não é garantido,
+ * só o de quem insere o arquivo salvo.
  */
 export async function copiarImagem(png: Promise<Blob>): Promise<void> {
   try {

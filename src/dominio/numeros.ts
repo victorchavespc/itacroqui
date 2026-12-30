@@ -1,4 +1,4 @@
-// Leitura e escrita de medidas no padrão brasileiro: vírgula decimal e unidade junto do número.
+// Leitura e escrita de medidas no padrão brasileiro: vírgula decimal e espaço antes da unidade.
 
 export interface MedidaLida {
   /** Em metros. */
@@ -25,7 +25,10 @@ export function lerMedida(texto: string): MedidaLida | null {
 
 export const escreverNumero = (valor: number, casas = 2): string => valor.toFixed(casas).replace('.', ',');
 
-export const escreverMedida = (valor: number, casas = 2): string => `${escreverNumero(valor, casas)}m`;
+/** Espaço que não quebra de linha: a unidade nunca se separa do número. */
+export const comUnidade = (numero: string, unidade: string): string => `${numero}\u00a0${unidade}`;
+
+export const escreverMedida = (valor: number, casas = 2): string => comUnidade(escreverNumero(valor, casas), 'm');
 
 /** Número sem zeros sobrando: 0,5 em vez de 0,50. */
 export function escreverCurto(valor: number): string {

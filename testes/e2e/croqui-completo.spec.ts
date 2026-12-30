@@ -107,7 +107,7 @@ test('copiar imagem', async ({ page, context, browserName }) => {
   await criarQuarto(page);
   await botao(page, 'Exportar').click();
   await botao(page, 'Copiar imagem').click();
-  await expect(page.getByText('Imagem copiada. No Word, é só colar.')).toBeVisible();
+  await expect(page.getByText('Imagem copiada. Cole no Word e confira a largura: 16 cm.')).toBeVisible();
   const largura = await page.evaluate(async () => {
     const [item] = await navigator.clipboard.read();
     return (await createImageBitmap(await item!.getType('image/png'))).width;

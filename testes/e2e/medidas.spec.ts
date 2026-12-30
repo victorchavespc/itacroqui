@@ -14,7 +14,7 @@ test('medida que não bate tira a escala até ser resolvida, e o número digitad
   await campo.fill('1,50');
   await campo.press('Enter');
   await expect(page.getByText('Não bate com o desenho')).toBeVisible();
-  await expect(botao(page, 'Ajustar o desenho para 1,50m')).toBeInViewport({ ratio: 1 });
+  await expect(botao(page, 'Ajustar o desenho para 1,50 m')).toBeInViewport({ ratio: 1 });
   await terminar(page);
   await expect(page.getByText('Uma medida digitada não bate com o desenho. A barra de escala saiu.')).toBeVisible();
 
@@ -23,9 +23,9 @@ test('medida que não bate tira a escala até ser resolvida, e o número digitad
   await botao(page, 'Ver o que falta para ter escala').click();
 
   // Resolver: o desenho vai até a medida, e não o contrário.
-  await expect(page.getByText('Foi digitado 1,50m')).toBeVisible();
+  await expect(page.getByText('Foi digitado 1,50 m')).toBeVisible();
   await botao(page, 'Rever a medida').click();
-  await botao(page, 'Ajustar o desenho para 1,50m').click();
+  await botao(page, 'Ajustar o desenho para 1,50 m').click();
   await expect(page.getByText('Não bate com o desenho')).toHaveCount(0);
   await quando(async () => {
     const v = (await elementos(page, 'vestigio'))[0]!;

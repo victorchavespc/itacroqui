@@ -58,7 +58,7 @@ export function Exportar() {
   };
   const copiar = fazer(async () => {
     await copiarImagem(png());
-    avisar({ texto: 'Imagem copiada. No Word, é só colar.' });
+    avisar({ texto: 'Imagem copiada. Cole no Word e confira a largura: 16 cm.' });
   }, 'Este navegador não deixou copiar a imagem. Use Salvar PNG.');
   const salvar = fazer(async () => baixar(await png(), nome), 'Não consegui gerar a imagem. Tente de novo.');
   const enviar = fazer(async () => compartilhar(await png(), nome), 'Não consegui compartilhar. Use Salvar PNG.');
@@ -112,7 +112,7 @@ export function Exportar() {
               </button>
             )}
           </div>
-          <p className="nota">A imagem entra no Word com 16 cm de largura e 300 dpi.</p>
+          <p className="nota">O arquivo PNG entra no Word com 16 cm de largura e 300 dpi. A imagem colada pode entrar em outro tamanho: ajuste para 16 cm.</p>
           <CampoTexto rotulo="Título" valor={croqui.titulo} semQuebra aoMudar={(titulo) => gravar({ ...croqui, titulo: titulo.trim() })} />
           <div>
             <Interruptor rotulo="Título na imagem" ligado={saida.titulo} aoMudar={(titulo) => mudarSaida({ titulo })} />

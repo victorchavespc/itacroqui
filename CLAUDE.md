@@ -33,7 +33,7 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
 - São três origens de medida: **aferida** (medida no local e digitada), **informada** (digitada, mas
   vinda de planta, fabricante ou terceiro; exige a fonte, que vai para a legenda) e **calculada**
   (tirada do desenho).
-- Na imagem: aferida em linha contínua, `4,20m`; informada com asterisco, `4,20m*`, e a fonte no
+- Na imagem: aferida em linha contínua, `4,20 m`; informada com asterisco, `4,20 m*`, e a fonte no
   rodapé; calculada em linha tracejada, itálico e `≈`. As diferenças valem em preto e branco.
 - Medida aferida ou informada que não bate com o desenho além da tolerância (2% ou 1 mm na imagem,
   o que for maior) tira a barra de escala até ser resolvida.
@@ -43,7 +43,7 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
   dois, uma sobre a outra. A medida dele conta da face de fora da parede em comum.
 - A cópia de uma parede ou medida vem **sem** a medida digitada: ninguém aferiu a cópia.
 - A medida digitada na parede é a **interna**, a que a trena mede. A espessura cresce para fora.
-- Formato: vírgula decimal e unidade junto do número (`4,20m`).
+- Formato: vírgula decimal e espaço antes da unidade (`4,20 m`), como pede a norma. O espaço não quebra de linha.
 - Foto em perspectiva não pode ser calibrada por dois pontos: fica sem escala.
 - Triangulação tem duas posições possíveis: mostrar as duas e deixar o Perito tocar na certa.
 
@@ -58,7 +58,8 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
   Assim o croqui fica legível num quarto ou numa rodovia.
 - A folha branca do editor é o que sai no Word. Ela cresce sozinha para caber o desenho.
 - Um único código desenha a tela e a imagem exportada (`src/desenho`).
-- PNG com 1890 px de largura e 300 dpi gravados no arquivo (16 cm no Word).
+- PNG com 1890 px de largura e 300 dpi gravados no arquivo (16 cm no Word). Ao **copiar**, o navegador tira os
+  300 dpi: a imagem colada pode entrar em outro tamanho, e a tela avisa.
 - Título abaixo do desenho, `Croqui 01:` em negrito. Título e legenda podem ser desligados.
 - Sem brasão nem nome de instituição.
 
