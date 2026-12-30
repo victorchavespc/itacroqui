@@ -7,13 +7,29 @@ import { medirFolha } from '../desenho/folha.ts';
 import { achar, ajustarAoDesenho, arrumar } from '../dominio/croqui.ts';
 import type { Guia, PontoEncaixado } from '../dominio/encaixe.ts';
 import type { Ponto } from '../dominio/geometria.ts';
-import { motivosSemEscala, temEscala } from '../dominio/medidas.ts';
-import type { Croqui } from '../dominio/tipos.ts';
+import { foraDoLugar, motivosSemEscala, temEscala, viasPorMedir } from '../dominio/medidas.ts';
+import { lugaresPossiveis } from '../dominio/amarracao.ts';
+import type { MedidaLida } from '../dominio/numeros.ts';
+import type { Amarracao, Croqui } from '../dominio/tipos.ts';
 import { enquadrar, manterNoLugar, type Tela, telaLarga, type Vista } from './vista.ts';
 
 export type FerramentaDeDesenho = 'linha' | 'seta' | 'livre' | 'retangulo' | 'elipse';
-export type Ferramenta = 'selecionar' | 'parede' | 'medida' | FerramentaDeDesenho;
-export type Painel = 'simbolos' | 'vestigio' | 'lista' | 'camadas' | 'escala' | 'desenho' | 'mais' | 'editar' | 'comodo' | 'titulo';
+export type Ferramenta = 'selecionar' | 'parede' | 'medida' | 'ponto-fixo' | 'calibrar' | FerramentaDeDesenho;
+export type Painel = 'simbolos' | 'vestigio' | 'lista' | 'camadas' | 'escala' | 'desenho' | 'mais' | 'editar' | 'comodo' | 'titulo' | 'amarrar' | 'calibrar';
+
+/** O que já foi preenchido da amarração. Fica aqui para não se perder quando se vai ao desenho marcar um ponto fixo. */
+export interface Amarrando {
+  /** Vestígio que está sendo amarrado. */
+  id: string;
+  tipo: Amarracao['tipo'];
+  refs: [string | null, string | null];
+  medidas: [MedidaLida | null, MedidaLida | null];
+  origem: 'aferida' | 'informada';
+  fonte: string;
+  ponto: Amarracao['ponto'];
+  /** Qual dos pontos fixos está sendo marcado no desenho. */
+  marcando: 0 | 1 | null;
+}
 
 export interface EstadoDoEditor {
   croqui: Croqui | null;
@@ -33,6 +49,7 @@ export interface EstadoDoEditor {
   alvo: PontoEncaixado | null;
   /** Retângulo de seleção com o mouse, em metros. */
   laco: { a: Ponto; b: Ponto } | null;
+  amarrando: Amarrando | null;
   /** Última parede desenhada, para digitar o comprimento sem sair da ferramenta. */
   ultimaParede: string | null;
   vista: Vista;
@@ -59,6 +76,7 @@ const INICIAL: EstadoDoEditor = {
   inicio: null,
   alvo: null,
   laco: null,
+  amarrando: null,
   ultimaParede: null,
   vista: { escala: 0.2, x: 8, y: 8 },
   tela: { largura: 0, altura: 0 },
@@ -75,10 +93,16 @@ const LIMITE_DO_DESFAZER = 100;
 /** Croqui em que a escala foi conferida com a pessoa pela última vez. */
 let conferido: Croqui | null = null;
 
+let painelInicial: Painel | null = null;
+/** Painel que aparece quando o próximo croqui abrir. */
+export const comecarNoPainel = (painel: Painel): void => void (painelInicial = painel);
+
 export function abrirNoEditor(croqui: Croqui): void {
   const { tela, encaixe, dedo } = ler();
   conferido = croqui;
-  mudar({ ...INICIAL, croqui, tela, encaixe, dedo, vista: tela.largura ? enquadrar(tela, medirFolha(croqui).alturaTotal) : INICIAL.vista });
+  const painel = painelInicial;
+  painelInicial = null;
+  mudar({ ...INICIAL, croqui, painel, tela, encaixe, dedo, vista: tela.largura ? enquadrar(tela, medirFolha(croqui).alturaTotal) : INICIAL.vista });
 }
 
 export const croquiAtual = (): Croqui => ler().croqui!;
@@ -112,11 +136,13 @@ export function irPara(destino: Vista): void {
 /** Interrompe a animação quando a pessoa começa a mexer. */
 export const pararVista = (): void => cancelAnimationFrame(animacao);
 
-export function verTudo(): void {
+export function verTudo(devagar = true): void {
   const { croqui, tela } = ler();
   if (!croqui || !tela.largura) return;
-  mudar({ ajustada: true });
-  irPara(enquadrar(tela, medirFolha(croqui).alturaTotal));
+  const vista = enquadrar(tela, medirFolha(croqui).alturaTotal);
+  pararVista();
+  mudar({ ajustada: true, ...(devagar ? {} : { vista }) });
+  if (devagar) irPara(vista);
 }
 
 /** O espaço do desenho mudou: girou o aparelho, abriu um painel ou o teclado. */
@@ -212,7 +238,13 @@ export function refazer(): void {
 
 /** Enquanto se desenham paredes ainda faltam medidas, e o formulário aberto já mostra se a medida bate. */
 const medindo = (e: EstadoDoEditor): boolean =>
-  e.ferramenta === 'parede' || e.ferramenta === 'medida' || e.rascunho !== null || (e.painel === 'editar' && e.selecao.length === 1 && e.croqui !== null && 'medida' in (achar(e.croqui, e.selecao[0]!) ?? {}));
+  e.ferramenta === 'parede' ||
+  e.ferramenta === 'medida' ||
+  e.ferramenta === 'ponto-fixo' ||
+  e.painel === 'amarrar' ||
+  e.painel === 'escala' ||
+  e.rascunho !== null ||
+  (e.painel === 'editar' && e.selecao.length === 1 && e.croqui !== null && 'medida' in (achar(e.croqui, e.selecao[0]!) ?? {}));
 
 useEditor.subscribe((e) => {
   if (!e.croqui || e.croqui === conferido || medindo(e)) return;
@@ -229,8 +261,14 @@ function avisarSobreEscala(antes: Croqui, depois: Croqui): void {
   const abrir = { nome: 'Ver', fazer: () => mudar({ painel: 'escala', selecao: [] }) };
   if (temEscala(antes) && motivos.length > 0) {
     if (motivos.includes('divergencia')) avisar({ texto: 'Uma medida digitada não bate com o desenho. A barra de escala saiu.', erro: true, acao: abrir });
-    else if (motivos.includes('imagem')) avisar({ texto: 'Com foto ou planta enviada, o croqui fica sem escala.', acao: abrir });
-    else if (motivos.includes('sem-medida')) avisar({ texto: 'Falta medida digitada em alguma parede. O croqui ficou sem escala.', acao: abrir });
+    else if (motivos.includes('amarracao')) {
+      const v = foraDoLugar(depois)[0]!;
+      const porEscolher = Array.isArray(lugaresPossiveis(depois.elementos, v.amarracao!));
+      const texto = porEscolher ? `Falta tocar no lugar certo do vestígio ${v.numero}.` : `As distâncias do vestígio ${v.numero} são impossíveis.`;
+      avisar({ texto: `${texto} Até lá, o croqui fica sem barra de escala.`, erro: !porEscolher, acao: abrir });
+    } else if (motivos.includes('perspectiva')) avisar({ texto: 'Foto em perspectiva não tem escala. O croqui ficou sem a barra.', acao: abrir });
+    else if (motivos.includes('imagem')) avisar({ texto: 'A imagem precisa ser calibrada. O croqui ficou sem escala.', acao: abrir });
+    else if (motivos.includes('sem-medida')) avisar({ texto: `Falta medida digitada em alguma ${viasPorMedir(depois).length > 0 ? 'via' : 'parede'}. O croqui ficou sem escala.`, acao: abrir });
     return;
   }
   const pode = motivos.length === 1 && motivos[0] === 'nao-declarada';

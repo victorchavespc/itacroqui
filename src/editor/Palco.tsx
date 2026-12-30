@@ -7,13 +7,14 @@ import { Icone } from '../comum/Icone.tsx';
 import { desenharFolha, medirFolha } from '../desenho/folha.ts';
 import { aoAbrirImagem } from '../desenho/imagens.ts';
 import { LARGURA, POR_MM } from '../desenho/pincel.ts';
-import { doTipo } from '../dominio/tipos.ts';
-import { colocarSimbolo, colocarVestigio } from './acoes.ts';
-import { croquiVisivel, irPara, ler, mudarTela, useEditor, verTudo } from './estado.ts';
+import { caixaDosPontos } from '../dominio/geometria.ts';
+import { doTipo, type Referencia } from '../dominio/tipos.ts';
+import { colocarSimbolo, colocarVestigio, lugaresParaEscolher } from './acoes.ts';
+import { croquiVisivel, irPara, ler, mudar, mudarTela, useEditor, verTudo } from './estado.ts';
 import { Gestos, type Ponteiro } from './gestos.ts';
 import { ARRASTADO, SO_NUMERO } from './paineis/Simbolos.tsx';
 import { caixaDosElementos, desenharSobreposicao } from './sobreposicao.ts';
-import { paraLocal, paraTela, pxPorMetro } from './vista.ts';
+import { paraLocal, paraTela, pxPorMetro, telaLarga } from './vista.ts';
 
 // O contexto do navegador por trás do contexto do Konva. O desenho é o mesmo da exportação.
 const nativo = (c: Konva.Context): CanvasRenderingContext2D => c._context;
@@ -52,6 +53,25 @@ function Sobreposicao() {
   return <Shape listening={false} sceneFunc={(contexto: Konva.Context) => desenharSobreposicao(nativo(contexto), estado)} />;
 }
 
+/** Os lugares possíveis do vestígio e os pontos fixos precisam caber juntos na tela, para o Perito comparar. */
+function mostrarLugares(): boolean {
+  const e = ler();
+  const opcoes = lugaresParaEscolher(e);
+  if (!opcoes || !e.croqui || !e.tela.largura) return false;
+  if (opcoes.escolhido !== null) return true;
+  const croqui = e.croqui;
+  const refs = croqui.elementos.filter((x) => x.tipo === 'referencia' && opcoes.vestigio.amarracao!.refs.includes(x.id)) as Referencia[];
+  const c = caixaDosPontos([...opcoes.lugares, ...refs].map((p) => paraTela(croqui, e.vista, p)));
+  const margem = 26;
+  if (c.x >= margem && c.y >= margem && c.x + c.largura <= e.tela.largura - margem && c.y + c.altura <= e.tela.altura - margem) return true;
+  const f = Math.min(1, (e.tela.largura - 2 * margem) / Math.max(1, c.largura), (e.tela.altura - 2 * margem) / Math.max(1, c.altura));
+  const eixo = (meio: number, vista: number, total: number) => total / 2 - (meio - vista) * f;
+  // No celular, fechar a gaveta traz a folha inteira de volta.
+  if (telaLarga()) mudar({ ajustada: false });
+  irPara({ escala: e.vista.escala * f, x: eixo(c.x + c.largura / 2, e.vista.x, e.tela.largura), y: eixo(c.y + c.altura / 2, e.vista.y, e.tela.altura) });
+  return true;
+}
+
 /** Desloca a folha para o que está sendo editado não ficar cortado nem atrás da gaveta ou do teclado. */
 function trazerParaVista(): void {
   const e = ler();
@@ -81,6 +101,7 @@ export function Palco() {
   const painel = useEditor((s) => s.painel);
   const selecao = useEditor((s) => s.selecao);
   const ultimaParede = useEditor((s) => s.ultimaParede);
+  const amarrando = useEditor((s) => s.amarrando);
   const resumo = useEditor((s) => {
     const { elementos } = s.croqui ?? { elementos: [] };
     return `Desenho com ${elementos.length} objetos, dos quais ${doTipo(elementos, 'vestigio').length} vestígios`;
@@ -102,8 +123,9 @@ export function Palco() {
   }, []);
 
   useEffect(() => {
-    if (gestos.livre && (painel === 'editar' || ultimaParede || selecao.length === 1)) trazerParaVista();
-  }, [gestos, painel, selecao, ultimaParede, tela]);
+    if (!gestos.livre || (painel === 'amarrar' && mostrarLugares())) return;
+    if (painel === 'editar' || ultimaParede || selecao.length === 1) trazerParaVista();
+  }, [gestos, painel, selecao, ultimaParede, tela, amarrando]);
 
   useEffect(() => {
     const el = caixa.current!;
@@ -208,7 +230,7 @@ export function Palco() {
       </div>
       <div className="por-cima">
         {!ajustada && (
-          <button className="flutua" onClick={verTudo}>
+          <button className="flutua" onClick={() => verTudo()}>
             <Icone nome="tudo" tamanho={20} /> Ver tudo
           </button>
         )}

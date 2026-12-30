@@ -9,7 +9,7 @@ import { abrirNoEditor, ler } from './editor/estado.ts';
 import { ligarSalvamento } from './editor/salvamento.ts';
 import { Exportar } from './telas/Exportar.tsx';
 import { Inicio } from './telas/Inicio.tsx';
-import { LocalInterno, Novo } from './telas/Novo.tsx';
+import { EscolherBase, Novo } from './telas/Novo.tsx';
 
 /** Abre o croqui do endereço e o mantém salvo enquanto se edita ou exporta. */
 function CroquiAberto({ id, exportar }: { id: string; exportar: boolean }) {
@@ -55,7 +55,7 @@ function Tela({ rota }: { rota: Rota }) {
     case 'inicio':
       return <Inicio />;
     case 'novo':
-      return rota.passo === 'interno' ? <LocalInterno /> : <Novo />;
+      return rota.passo === 'tipo' ? <Novo /> : <EscolherBase tipo={rota.passo} />;
     case 'editor':
     case 'exportar':
       return <CroquiAberto key={rota.id} id={rota.id} exportar={rota.tela === 'exportar'} />;

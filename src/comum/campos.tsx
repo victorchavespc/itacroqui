@@ -289,3 +289,26 @@ export function Escolha<T extends string>({
     </fieldset>
   );
 }
+
+/** Medida digitada antes de o croqui existir: vale o que está escrito, sem confirmar. */
+export function CampoDeMedidaNova({ rotulo, texto, aoMudar, exemplo, erro }: { rotulo: string; texto: string; aoMudar: (texto: string) => void; exemplo: string; erro: string | null }) {
+  return (
+    <label className="campo">
+      {rotulo}
+      <span className={erro ? 'entrada com-erro' : 'entrada'}>
+        <input
+          type="text"
+          inputMode="decimal"
+          enterKeyHint="done"
+          autoComplete="off"
+          placeholder={exemplo}
+          value={texto}
+          onChange={(e) => aoMudar(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        />
+        <span aria-hidden="true">m</span>
+      </span>
+      {erro && <span className="erro-do-campo">{erro}</span>}
+    </label>
+  );
+}

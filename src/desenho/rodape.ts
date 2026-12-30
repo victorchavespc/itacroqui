@@ -1,12 +1,13 @@
 // Rodapé da imagem: barra de escala ou aviso, notas, legenda e título. O aviso e as notas não podem ser
 // desligados: são eles que dizem o que vale e o que não vale como medida.
+import { referenciasEmOrdem } from '../dominio/amarracao.ts';
 import { type BarraDeEscala, barraDeEscala, LARGURA_MM } from '../dominio/escala.ts';
 import { notasDasMedidas, temEscala } from '../dominio/medidas.ts';
 import { type Ambiente, tamanhoDesenhado, TRACO_FINO_MM } from '../dominio/papel.ts';
 import { type Croqui, doTipo, visivel } from '../dominio/tipos.ts';
 import { emOrdem } from '../dominio/vestigios.ts';
 import { TINTA } from './cores.ts';
-import { desenharNumero } from './elementos.ts';
+import { desenharLetra, desenharNumero } from './elementos.ts';
 import { type Pincel, POR_MM } from './pincel.ts';
 
 export const AVISO_SEM_ESCALA = 'Croqui ilustrativo, sem escala';
@@ -25,7 +26,8 @@ interface Pedaco {
 type LinhaDeTexto = Pedaco[];
 
 export interface ItemDaLegenda {
-  numero: number;
+  /** Número do vestígio ou letra do ponto fixo. */
+  sinal: number | string;
   linhas: string[];
   x: number;
   y: number;
@@ -96,9 +98,15 @@ function quebrarTitulo(titulo: string, largura: number, amb: Ambiente): LinhaDeT
 
 const lista = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 
-/** Avisa quais vestígios foram ampliados para aparecer. Só faz sentido em croqui com escala. */
-export function notaDosAmpliados(croqui: Croqui, amb: Ambiente): string | null {
-  if (!temEscala(croqui)) return null;
+/** Avisa o que foi ampliado para aparecer. Só faz sentido em croqui com escala. */
+export function notasDosAmpliados(croqui: Croqui, amb: Ambiente): string[] {
+  if (!temEscala(croqui)) return [];
+  const vestigios = notaDosVestigios(croqui, amb);
+  const outros = doTipo(croqui.elementos, 'simbolo').some((s) => visivel(croqui, s) && tamanhoDesenhado(s, amb).ampliado);
+  return [...(vestigios ? [vestigios] : []), ...(outros ? ['Símbolos pequenos: ampliados, fora de escala'] : [])];
+}
+
+function notaDosVestigios(croqui: Croqui, amb: Ambiente): string | null {
   const ampliados = emOrdem(croqui.elementos).filter((v) => visivel(croqui, v) && v.simbolo !== null && tamanhoDesenhado(v, amb).ampliado);
   if (ampliados.length === 0) return null;
   const numeros = ampliados.map((v) => String(v.numero));
@@ -107,11 +115,18 @@ export function notaDosAmpliados(croqui: Croqui, amb: Ambiente): string | null {
     : `Vestígios ${lista.format(numeros)}: símbolos ampliados, fora de escala`;
 }
 
+/** Vestígios pelo número e, depois deles, os pontos fixos de que as distâncias partem. */
+function gruposDaLegenda(croqui: Croqui): { sinal: number | string; descricao: string }[][] {
+  const pontos = croqui.camadas.medidas.visivel ? referenciasEmOrdem(croqui.elementos) : [];
+  return [
+    emOrdem(croqui.elementos).filter((v) => visivel(croqui, v)).map((v) => ({ sinal: v.numero, descricao: v.descricao })),
+    pontos.map((r) => ({ sinal: r.letra, descricao: r.descricao })),
+  ];
+}
+
 export function montarRodape(croqui: Croqui, amb: Ambiente): Rodape {
   const comEscala = temEscala(croqui);
-  const notas = notasDasMedidas(croqui);
-  const ampliados = notaDosAmpliados(croqui, amb);
-  if (ampliados) notas.push(ampliados);
+  const notas = [...notasDasMedidas(croqui), ...notasDosAmpliados(croqui, amb)];
 
   let y = 0;
   const barra = comEscala ? { ...barraDeEscala(croqui.folha), x: ESQUERDA + 1, y } : null;
@@ -129,23 +144,26 @@ export function montarRodape(croqui: Croqui, amb: Ambiente): Rodape {
   // Legenda em duas colunas, na ordem de leitura. Descrição longa ocupa a linha inteira.
   const legenda: ItemDaLegenda[] = [];
   let separador: number | null = null;
-  const vestigios = croqui.saida.legenda ? emOrdem(croqui.elementos).filter((v) => visivel(croqui, v)) : [];
-  if (vestigios.length > 0) {
+  const grupos = croqui.saida.legenda ? gruposDaLegenda(croqui) : [];
+  const itens = grupos.flat();
+  if (itens.length > 0) {
     y += 3.6;
     separador = y;
     y += 5;
     const coluna = (DIREITA - ESQUERDA) / 2;
     const recuo = RAIO + 3;
     const medir = (t: string) => amb.medirTexto(t, TEXTO, 500);
-    const curtas = vestigios.every((v) => medir(v.descricao) <= coluna - recuo - RAIO - 2);
-    const porLinha = curtas && vestigios.length > 1 ? 2 : 1;
-    for (let i = 0; i < vestigios.length; i += porLinha) {
+    const curtas = itens.every((v) => medir(v.descricao) <= coluna - recuo - RAIO - 2);
+    const porLinha = curtas && itens.length > 1 ? 2 : 1;
+    // Cada grupo começa numa linha nova.
+    const fileiras = grupos.flatMap((g) => g.flatMap((_, i) => (i % porLinha === 0 ? [g.slice(i, i + porLinha)] : [])));
+    for (const fileira of fileiras) {
       let maior = 1;
-      vestigios.slice(i, i + porLinha).forEach((v, c) => {
+      fileira.forEach((v, c) => {
         const x = ESQUERDA + RAIO + c * coluna;
         const linhas = quebrar(v.descricao, DIREITA - x - recuo, medir);
         maior = Math.max(maior, linhas.length);
-        legenda.push({ numero: v.numero, linhas, x, y });
+        legenda.push({ sinal: v.sinal, linhas, x, y });
       });
       y += 7.4 + (maior - 1) * 4.8;
     }
@@ -154,7 +172,7 @@ export function montarRodape(croqui: Croqui, amb: Ambiente): Rodape {
 
   let titulo: Rodape['titulo'] = null;
   if (croqui.saida.titulo && croqui.titulo.trim()) {
-    y += vestigios.length > 0 ? 8.4 : 8;
+    y += itens.length > 0 ? 8.4 : 8;
     const linhas = quebrarTitulo(croqui.titulo, LARGURA_MM - 16, amb);
     titulo = { y, linhas };
     y += (linhas.length - 1) * 5.4;
@@ -185,7 +203,8 @@ export function desenharRodape(pincel: Pincel, r: Rodape): void {
     pincel.contornar(TRACO_FINO_MM);
   }
   for (const item of r.legenda) {
-    desenharNumero(pincel, item.numero, item.x * u, item.y * u, RAIO);
+    if (typeof item.sinal === 'number') desenharNumero(pincel, item.sinal, item.x * u, item.y * u, RAIO);
+    else desenharLetra(pincel, item.sinal, item.x * u, item.y * u);
     item.linhas.forEach((t, i) => pincel.texto(t, (item.x + RAIO + 3) * u, (item.y + 1.35 + i * 4.8) * u, { tamanhoMm: TEXTO }));
   }
   r.titulo?.linhas.forEach((linha, i) => {

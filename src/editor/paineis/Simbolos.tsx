@@ -24,6 +24,16 @@ function Cartao({ s }: { s: Simbolo }) {
   );
 }
 
+/** Vêm primeiro nos croquis de via e de veículo. */
+const DE_RUA = new Set(['veiculos', 'sinalizacao']);
+/** A categoria aberta não pode ficar escondida no fim da fila. */
+const aVista = (botao: HTMLElement | null): void => {
+  const fila = botao?.parentElement;
+  if (!botao || !fila) return;
+  const [b, f] = [botao.getBoundingClientRect(), fila.getBoundingClientRect()];
+  if (b.right > f.right || b.left < f.left) fila.scrollLeft += b.left - f.left - 16;
+};
+
 let ultimaCategoria = categorias[0]?.id ?? '';
 /** Categoria que combina com o cômodo escolhido. */
 export const comecarNaCategoria = (id: string): void => void (ultimaCategoria = id);
@@ -31,6 +41,8 @@ export const comecarNaCategoria = (id: string): void => void (ultimaCategoria = 
 export function Simbolos() {
   const [categoria, setCategoria] = useState(ultimaCategoria);
   const [busca, setBusca] = useState('');
+  const tipo = useEditor((s) => s.croqui!.tipo);
+  const ordenadas = tipo === 'via' || tipo === 'veiculo' ? [...categorias].sort((a, b) => Number(DE_RUA.has(b.id)) - Number(DE_RUA.has(a.id))) : categorias;
   const termo = useDeferredValue(busca);
   const achados = termo.trim() ? buscarSimbolos(simbolos, termo) : simbolos.filter((s) => s.categoria === categoria);
   return (
@@ -50,9 +62,10 @@ export function Simbolos() {
       </label>
       {!termo.trim() && (
         <div className="chips fila" role="group" aria-label="Categorias">
-          {categorias.map((c) => (
+          {ordenadas.map((c) => (
             <button
               key={c.id}
+              ref={c.id === categoria ? aVista : undefined}
               aria-pressed={c.id === categoria}
               onClick={() => {
                 ultimaCategoria = c.id;

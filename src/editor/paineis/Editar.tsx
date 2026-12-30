@@ -3,13 +3,36 @@ import type { ReactNode } from 'react';
 import { acharSimbolo, simbolos } from '../../biblioteca/biblioteca.ts';
 import { Campo, CampoGiro, CampoTamanho, CampoTexto, Escolha, Interruptor } from '../../comum/campos.tsx';
 import { Icone } from '../../comum/Icone.tsx';
+import { amarradosEm, textoDaAmarracao } from '../../dominio/amarracao.ts';
+import { calibracoesDe } from '../../dominio/calibracao.ts';
 import { achar } from '../../dominio/croqui.ts';
 import { comprimento, prenderNaParede } from '../../dominio/paredes.ts';
-import type { Abertura, Cor, Croqui, Elemento, EspessuraDeLinha, Forma, Imagem, Linha, Norte, Parede, SimboloNoCroqui, Texto, Vestigio } from '../../dominio/tipos.ts';
+import {
+  type Abertura,
+  type Cor,
+  type Croqui,
+  doTipo,
+  type Elemento,
+  type EspessuraDeLinha,
+  type Forma,
+  type Imagem,
+  type Linha,
+  type Norte,
+  type Parede,
+  type Referencia,
+  type SimboloNoCroqui,
+  type Texto,
+  type Vestigio,
+  type Via,
+} from '../../dominio/tipos.ts';
 import { definirNumero } from '../../dominio/vestigios.ts';
-import { alterar, distanciasDoCanto, ordenar, vaoLivre } from '../acoes.ts';
+import { abrirAmarracao, alterar, comecarCalibracao, definirPerspectiva, distanciasDoCanto, numerar, ordenar, pronto, tirarNumero, travar, vaoLivre } from '../acoes.ts';
 import { croquiVisivel, gravar, useEditor } from '../estado.ts';
+import { telaLarga } from '../vista.ts';
 import { FormMedida } from './FormMedida.tsx';
+import { FormViaNoCroqui } from './FormViaNoCroqui.tsx';
+
+const NOME_DA_VIA: Record<Via['forma'], string> = { reta: 'Via', curva: 'Curva', cruzamento: 'Cruzamento', t: 'Entroncamento', rotatoria: 'Rotatória' };
 
 export function nomeDoElemento(e: Elemento): string {
   switch (e.tipo) {
@@ -32,6 +55,10 @@ export function nomeDoElemento(e: Elemento): string {
       return 'Seta de norte';
     case 'imagem':
       return 'Foto ou planta';
+    case 'via':
+      return NOME_DA_VIA[e.forma];
+    case 'referencia':
+      return `Ponto fixo ${e.letra}`;
   }
 }
 
@@ -70,7 +97,11 @@ function Formulario({ croqui, e }: { croqui: Croqui; e: Elemento }) {
     case 'norte':
       return <FormNorte e={e} />;
     case 'imagem':
-      return <FormImagem e={e} />;
+      return <FormImagem croqui={croqui} e={e} />;
+    case 'via':
+      return <FormViaNoCroqui croqui={croqui} e={e} />;
+    case 'referencia':
+      return <FormReferencia croqui={croqui} e={e} />;
   }
 }
 
@@ -181,6 +212,9 @@ function FormSimbolo({ e }: { e: SimboloNoCroqui }) {
   return (
     <>
       <TamanhoDoSimbolo e={e} />
+      <button className="secundario" onClick={() => numerar(e.id)}>
+        <Icone nome="vestigio" /> Numerar e pôr na legenda
+      </button>
       <Ordem />
     </>
   );
@@ -205,7 +239,32 @@ function FormVestigio({ croqui, e }: { croqui: Croqui; e: Vestigio }) {
         }}
       />
       {croqui.numeracaoTravada && <p className="nota">A numeração está travada: nenhum número muda sozinho.</p>}
+      {e.amarracao ? (
+        <div className="caixa">
+          <Icone nome="amarrar" />
+          <div>
+            <p>{textoDaAmarracao(croqui.elementos, e)}</p>
+            <button className="secundario" onClick={() => abrirAmarracao(e.id)}>
+              Mudar a amarração
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button className="secundario" onClick={() => abrirAmarracao(e.id)}>
+          <Icone nome="amarrar" /> Amarrar a pontos fixos
+        </button>
+      )}
       {e.simbolo !== null && <TamanhoDoSimbolo e={e} />}
+      {e.simbolo !== null && !acharSimbolo(e.simbolo)?.vestigio && (
+        <button className="discreto" onClick={() => tirarNumero(e.id)}>
+          Tirar o número e a legenda
+        </button>
+      )}
+      {!telaLarga() && (
+        <button className="discreto" onClick={() => (travar(), pronto())}>
+          Travar no lugar
+        </button>
+      )}
     </>
   );
 }
@@ -298,7 +357,34 @@ function FormNorte({ e }: { e: Norte }) {
   );
 }
 
-function FormImagem({ e }: { e: Imagem }) {
+function FormReferencia({ croqui, e }: { croqui: Croqui; e: Referencia }) {
+  const amarrados = amarradosEm(croqui, e.id).map((v) => v.numero).sort((a, b) => a - b);
+  const novo = /^Ponto fixo [A-Z]+$/.test(e.descricao);
+  return (
+    <>
+      <CampoTexto rotulo="O que é este ponto" valor={e.descricao} maximo={200} semQuebra foco={novo} aoMudar={(d) => alterar(e.id, { descricao: d.trim() || `Ponto fixo ${e.letra}` })} />
+      <Campo
+        rotulo="Letra"
+        gravado={e.letra}
+        maximo={2}
+        aoConfirmar={(texto) => {
+          const letra = texto.trim().toUpperCase();
+          if (!/^[A-Z]{1,2}$/.test(letra)) return 'Digite uma ou duas letras.';
+          if (doTipo(croqui.elementos, 'referencia').some((r) => r.id !== e.id && r.letra === letra)) return `Já existe um ponto ${letra}.`;
+          alterar(e.id, { letra });
+          return null;
+        }}
+      />
+      <p className="nota">
+        {amarrados.length > 0
+          ? `Amarrados a ele: ${amarrados.length > 1 ? 'vestígios' : 'vestígio'} ${amarrados.join(', ')}. Se ele mudar de lugar, o marcador acompanha.`
+          : 'A letra e a descrição saem na legenda. Para usar, toque em um vestígio e em Amarrar.'}
+      </p>
+    </>
+  );
+}
+
+function FormImagem({ croqui, e }: { croqui: Croqui; e: Imagem }) {
   const valor = e.opacidade > 0.85 ? '1' : e.opacidade > 0.55 ? '0.7' : '0.4';
   return (
     <>
@@ -308,6 +394,12 @@ function FormImagem({ e }: { e: Imagem }) {
         valor={valor}
         aoMudar={(v) => alterar(e.id, { opacidade: Number(v) })}
       />
+      <Interruptor rotulo="Foto em perspectiva" detalhe="Tirada em pé ou inclinada: fica sem escala" ligado={e.perspectiva} aoMudar={definirPerspectiva} />
+      {!e.perspectiva && (
+        <button className="secundario" onClick={comecarCalibracao}>
+          <Icone nome="calibrar" /> {calibracoesDe(croqui.elementos, e).length > 0 ? 'Marcar outra distância' : 'Marcar dois pontos para ter escala'}
+        </button>
+      )}
       <CampoGiro valor={e.giro} aoDefinir={(giro) => alterar(e.id, { giro })} />
     </>
   );

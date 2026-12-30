@@ -3,7 +3,8 @@
 // MILÍMETROS DE PAPEL, sempre com "mm" no nome.
 import { z } from 'zod';
 
-export const VERSAO_DO_FORMATO = 1;
+/** 2: vias, amarração, pontos fixos e calibração de foto. */
+export const VERSAO_DO_FORMATO = 2;
 export const MAIOR_TITULO = 300;
 
 // O zod geraria código na hora para validar mais depressa, e a política de segurança do site não permite isso.
@@ -26,6 +27,12 @@ export const esquemaMedida = z.discriminatedUnion('tipo', [
     casas: z.number().int().min(0).max(4),
     fonte: z.string().trim().min(1).max(120),
   }),
+]);
+
+/** Medida de uma amarração. É sempre digitada; o zero vale para o vestígio que está em cima da linha de referência. */
+const medidaDaAmarracao = z.discriminatedUnion('tipo', [
+  z.object({ tipo: z.literal('aferida'), valor: numero.nonnegative(), casas: z.number().int().min(0).max(4) }),
+  z.object({ tipo: z.literal('informada'), valor: numero.nonnegative(), casas: z.number().int().min(0).max(4), fonte: z.string().trim().min(1).max(120) }),
 ]);
 
 /** Prende uma ponta a um ponto notável de outro elemento (canto, centro, pé da perpendicular…). */
@@ -72,6 +79,21 @@ const objeto = {
 
 const simbolo = z.object({ ...comum, tipo: z.literal('simbolo'), simbolo: z.string(), ...objeto });
 
+/**
+ * Como o vestígio foi localizado. O lugar dele no desenho sai daqui: das distâncias a dois pontos fixos, ou de x e y
+ * a partir de um. Só ficam gravados os números digitados.
+ */
+const amarracao = z.object({
+  tipo: z.enum(['triangulacao', 'coordenadas']),
+  /** Pontos fixos usados: dois na triangulação, um nas coordenadas. */
+  refs: z.array(z.string()).min(1).max(2),
+  medidas: z.tuple([medidaDaAmarracao, medidaDaAmarracao]),
+  /** Qual dos lugares possíveis o Perito escolheu. Null enquanto ele não escolhe. */
+  posicao: z.number().int().min(0).max(3).nullable(),
+  /** Ponto do objeto que foi medido: o centro, um canto ou uma das duas pontas. */
+  ponto: z.enum(['c', 'no', 'ne', 'se', 'so', 'n', 's']).default('c'),
+});
+
 const vestigio = z.object({
   ...comum,
   tipo: z.literal('vestigio'),
@@ -82,6 +104,58 @@ const vestigio = z.object({
   ...objeto,
   /** Onde fica o número, em milímetros de papel a partir do vestígio. */
   marcadorMm: z.object({ dx: numero, dy: numero }),
+  /** O que a trena alcança além do centro: os cantos de um veículo, as pontas de uma marca comprida. */
+  medir: z.enum(['centro', 'cantos', 'pontas']).default('centro'),
+  amarracao: amarracao.optional(),
+});
+
+/** Ponto fixo do local (quina, poste, meio-fio), de onde se amarram os vestígios. Tem letra, e não número. */
+const referencia = z.object({
+  ...comum,
+  tipo: z.literal('referencia'),
+  letra: z.string().trim().min(1).max(3),
+  descricao: z.string().max(200),
+  x: numero,
+  y: numero,
+  ancora: ancora.optional(),
+  marcadorMm: z.object({ dx: numero, dy: numero }),
+});
+
+export const MEDIDAS_DE_VIA = ['largura', 'transversal', 'canteiro', 'raio', 'ilha', 'anel', 'margem'] as const;
+
+const via = z.object({
+  ...comum,
+  tipo: z.literal('via'),
+  forma: z.enum(['reta', 'curva', 'cruzamento', 't', 'rotatoria']),
+  x: numero,
+  y: numero,
+  giro: numero.default(0),
+  /** Quanto de cada braço foi desenhado, do centro até a ponta. É só o recorte: a via continua no local. */
+  bracos: z.array(positivo).min(2).max(4),
+  /** Largura de cada pista, de meio-fio a meio-fio. */
+  largura: positivo,
+  /** Largura da via que cruza. */
+  transversal: positivo,
+  /** Largura do canteiro central. Zero quando não há. */
+  canteiro: numero.nonnegative().default(0),
+  /** Raio da curva, no eixo da pista. */
+  raio: positivo.default(30),
+  /** Diâmetro da ilha da rotatória e largura da pista em volta dela. */
+  ilha: positivo.default(10),
+  anel: positivo.default(6),
+  /** O que há além da pista, e a largura disso em cada lado. */
+  beira: z.enum(['nenhuma', 'calcada', 'acostamento']).default('nenhuma'),
+  margem: positivo.default(2),
+  /** Curva: quanto a via vira. Cruzamento e T: ângulo entre as vias. */
+  angulo: numero.min(15).max(165).default(90),
+  /** Raio do meio-fio nas esquinas. */
+  esquina: numero.nonnegative().default(4),
+  /** Faixas em cada pista. */
+  faixas: z.number().int().min(1).max(6).default(2),
+  maoUnica: z.boolean().default(false),
+  divisoria: z.enum(['nenhuma', 'tracejada', 'continua', 'dupla']).default('nenhuma'),
+  medidas: z.partialRecord(z.enum(MEDIDAS_DE_VIA), esquemaMedida).default({}),
+  mostrarMedidas: z.boolean().default(true),
 });
 
 const cota = z.object({
@@ -92,6 +166,8 @@ const cota = z.object({
   /** Distância da linha de cota até os pontos medidos, em milímetros de papel. */
   afastamentoMm: numero.default(0),
   medida: esquemaMedida,
+  /** A medida que calibra uma foto pode ficar fora da imagem. Ela continua valendo. */
+  mostrar: z.boolean().default(true),
 });
 
 const linha = z.object({
@@ -144,6 +220,8 @@ const imagem = z.object({
   largura: positivo,
   altura: positivo,
   opacidade: z.number().min(0.1).max(1).default(1),
+  /** Em perspectiva a distância muda com a profundidade: não há dois pontos que calibrem a foto inteira. */
+  perspectiva: z.boolean().default(false),
 });
 
 export const esquemaElemento = z.discriminatedUnion('tipo', [
@@ -157,6 +235,8 @@ export const esquemaElemento = z.discriminatedUnion('tipo', [
   texto,
   norte,
   imagem,
+  referencia,
+  via,
 ]);
 
 export const TIPOS_DE_CROQUI = ['interno', 'via', 'veiculo', 'corpo', 'trajetoria', 'externo', 'branco'] as const;
@@ -186,7 +266,13 @@ export const esquemaCroqui = z.object({
     medidas: estadoDaCamada,
   }),
   elementos: z.array(esquemaElemento).max(5000),
-  saida: z.object({ titulo: z.boolean(), legenda: z.boolean(), pretoBranco: z.boolean() }),
+  saida: z.object({
+    titulo: z.boolean(),
+    legenda: z.boolean(),
+    pretoBranco: z.boolean(),
+    /** Linhas dos pontos fixos até os vestígios amarrados. */
+    amarracao: z.boolean().default(true),
+  }),
 });
 
 export type Medida = z.infer<typeof esquemaMedida>;
@@ -202,6 +288,11 @@ export type Forma = z.infer<typeof forma>;
 export type Texto = z.infer<typeof texto>;
 export type Norte = z.infer<typeof norte>;
 export type Imagem = z.infer<typeof imagem>;
+export type Referencia = z.infer<typeof referencia>;
+export type Via = z.infer<typeof via>;
+export type MedidaDaVia = (typeof MEDIDAS_DE_VIA)[number];
+export type Amarracao = z.infer<typeof amarracao>;
+export type MedidaDaAmarracao = z.infer<typeof medidaDaAmarracao>;
 export type Elemento = z.infer<typeof esquemaElemento>;
 export type TipoDeElemento = Elemento['tipo'];
 export type Croqui = z.infer<typeof esquemaCroqui>;
@@ -215,6 +306,7 @@ export type Objeto = SimboloNoCroqui | Vestigio | Forma | Imagem;
 
 export const CAMADA_DO_TIPO: Record<TipoDeElemento, Camada> = {
   imagem: 'base',
+  via: 'base',
   parede: 'paredes',
   abertura: 'paredes',
   simbolo: 'objetos',
@@ -224,6 +316,7 @@ export const CAMADA_DO_TIPO: Record<TipoDeElemento, Camada> = {
   cota: 'medidas',
   texto: 'medidas',
   norte: 'medidas',
+  referencia: 'medidas',
 };
 
 export const ehObjeto = (e: Elemento): e is Objeto =>

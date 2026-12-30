@@ -7,10 +7,11 @@ import { Icone } from '../comum/Icone.tsx';
 import { voltar } from '../comum/rota.ts';
 import { temVestigio } from '../desenho/rodape.ts';
 import { temEscala } from '../dominio/medidas.ts';
-import type { Croqui } from '../dominio/tipos.ts';
+import { TITULOS, tabelaDeVestigios, tabelaEmHtml, tabelaEmTexto } from '../dominio/tabela.ts';
+import { type Croqui, doTipo } from '../dominio/tipos.ts';
 import { apararFolha, gravar, mudar, useEditor } from '../editor/estado.ts';
 import { salvarAgora } from '../editor/salvamento.ts';
-import { baixar, compartilhar, copiarImagem, nomeDeArquivo, podeCompartilhar, podeCopiarImagem } from '../exportacao/entrega.ts';
+import { baixar, compartilhar, copiarImagem, copiarTabela, nomeDeArquivo, podeCompartilhar, podeCopiarImagem } from '../exportacao/entrega.ts';
 import { gerarPng } from '../exportacao/png.ts';
 import { salvarBackup } from './arquivos.ts';
 
@@ -35,6 +36,52 @@ function usePng(croqui: Croqui): () => Promise<Blob> {
   return pegar;
 }
 
+/** Nº, descrição e amarração, prontos para colar no laudo. */
+function Tabela({ croqui }: { croqui: Croqui }) {
+  const tabela = tabelaDeVestigios(croqui);
+  const copiar = () =>
+    copiarTabela(tabelaEmHtml(tabela), tabelaEmTexto(tabela)).then(
+      () => avisar({ texto: 'Tabela copiada. Cole no Word.' }),
+      (erro: unknown) => {
+        console.error(erro);
+        avisar({ texto: 'Este navegador não deixou copiar a tabela.', erro: true });
+      },
+    );
+  return (
+    <section className="arquivo">
+      <h2>Tabela de vestígios</h2>
+      <div className="tabela">
+        <table>
+          <thead>
+            <tr>
+              {TITULOS.map((t) => (
+                <th key={t}>{t}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {tabela.linhas.map((l) => (
+              <tr key={l.numero}>
+                <td>{l.numero}</td>
+                <td>{l.descricao}</td>
+                <td>{l.amarracao}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {tabela.notas.map((n) => (
+        <p key={n} className="nota">
+          {n}
+        </p>
+      ))}
+      <button className="secundario" onClick={copiar}>
+        <Icone nome="tabela" /> Copiar tabela
+      </button>
+    </section>
+  );
+}
+
 export function Exportar() {
   const croqui = useEditor((s) => s.croqui)!;
   const png = usePng(croqui);
@@ -45,6 +92,7 @@ export function Exportar() {
   const mudarSaida = (campos: Partial<Croqui['saida']>) => gravar({ ...croqui, saida: { ...saida, ...campos } });
   const nome = nomeDeArquivo(croqui.titulo, 'png');
   const copia = podeCopiarImagem();
+  const temAmarracao = doTipo(croqui.elementos, 'vestigio').some((v) => v.amarracao);
 
   const fazer = (acao: () => Promise<unknown>, falha: string) => async () => {
     setOcupado(true);
@@ -117,8 +165,10 @@ export function Exportar() {
           <div>
             <Interruptor rotulo="Título na imagem" ligado={saida.titulo} aoMudar={(titulo) => mudarSaida({ titulo })} />
             {temVestigio(croqui) && <Interruptor rotulo="Legenda na imagem" ligado={saida.legenda} aoMudar={(legenda) => mudarSaida({ legenda })} />}
+            {temAmarracao && <Interruptor rotulo="Linhas da amarração" ligado={saida.amarracao} aoMudar={(amarracao) => mudarSaida({ amarracao })} />}
             <Interruptor rotulo="Preto e branco" ligado={saida.pretoBranco} aoMudar={(pretoBranco) => mudarSaida({ pretoBranco })} />
           </div>
+          {temVestigio(croqui) && <Tabela croqui={croqui} />}
           <section className="arquivo">
             <h2>Arquivo .croqui</h2>
             <p>Guarda o croqui para editar depois, em outro aparelho ou com outro Perito.</p>

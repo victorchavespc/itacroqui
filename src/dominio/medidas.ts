@@ -1,10 +1,13 @@
 // Regras de apresentação das medidas. É aqui que se garante que uma medida calculada nunca aparece como
 // aferida e que um croqui sem calibração não mostra número tirado do desenho.
+import { ligacoes } from './amarracao.ts';
+import { calibracoesDe, tracadaNaFoto } from './calibracao.ts';
 import { metrosPorMm } from './escala.ts';
 import { direcao, distancia, vetorial } from './geometria.ts';
 import { escreverMedida } from './numeros.ts';
 import { comprimento, medidaDigitada, paredesEmSequencia, paredesLigadas, sentido, voltaFechada } from './paredes.ts';
-import { type Cota, type Croqui, doTipo, type Medida, type Parede, visivel } from './tipos.ts';
+import { type Cota, type Croqui, doTipo, type Elemento, type Medida, type MedidaDaAmarracao, type MedidaDaVia, type Parede, type Vestigio, type Via, visivel } from './tipos.ts';
+import { lugaresDasMedidas, medidasQueDefinem } from './vias.ts';
 
 export type Medivel = Parede | Cota;
 
@@ -46,7 +49,16 @@ export const divergencias = lembrar((croqui): Divergencia[] => {
   });
 });
 
-export const temMedidaDigitada = (croqui: Croqui): boolean => mediveis(croqui).some((e) => e.medida.tipo !== 'calculada');
+/** A distância até um ponto fixo não conta: ela localiza o vestígio, mas não diz o tamanho do desenho. */
+export const temMedidaDigitada = (croqui: Croqui): boolean =>
+  mediveis(croqui).some((e) => medidaDigitada(e.medida)) || doTipo(croqui.elementos, 'via').some((v) => Object.values(v.medidas).some(medidaDigitada));
+
+/** Medidas que faltam para o desenho das vias ter o tamanho do local. O comprimento não entra: ele é só um recorte. */
+export const viasPorMedir = lembrar((croqui): { via: Via; campo: MedidaDaVia }[] =>
+  doTipo(croqui.elementos, 'via').flatMap((via) =>
+    medidasQueDefinem(via).filter((campo) => !via.medidas[campo] || !medidaDigitada(via.medidas[campo])).map((campo) => ({ via, campo })),
+  ),
+);
 
 /** Duas direções a menos de 3 graus uma da outra são a mesma. */
 const PARALELAS = Math.sin((3 * Math.PI) / 180);
@@ -56,7 +68,7 @@ const PARALELAS = Math.sin((3 * Math.PI) / 180);
  * medida digitada: com a largura medida e o comprimento inventado pelo modelo, o desenho não está em escala. A
  * medida de um cômodo não vale para o cômodo ao lado. Já a divisória, uma parede só apoiada em outras, não
  * forma cômodo: valem as medidas da casa. A distância digitada de um objeto até a parede não conta, porque não
- * diz o tamanho do cômodo.
+ * diz o tamanho do cômodo. A parede traçada por cima de foto ou planta calibrada já tem o tamanho dela.
  */
 export const paredesPorMedir = lembrar((croqui): Parede[] => {
   const paredes = doTipo(croqui.elementos, 'parede');
@@ -81,6 +93,7 @@ export const paredesPorMedir = lembrar((croqui): Parede[] => {
     const medidas = [...valem.filter((v) => medidaDigitada(v.medida)).map(sentido), ...cotas.filter(mede).map((c) => direcao(c.a, c.b))];
     // A maior de cada direção é a que mais importa medir.
     for (const v of [...comodo].sort((x, y) => comprimento(y) - comprimento(x))) {
+      if (tracadaNaFoto(croqui.elementos, v)) continue;
       if (medidas.some((d) => Math.abs(vetorial(d, sentido(v))) < PARALELAS)) continue;
       faltam.add(v);
       medidas.push(sentido(v));
@@ -89,35 +102,55 @@ export const paredesPorMedir = lembrar((croqui): Parede[] => {
   return [...faltam];
 });
 
-/** Há foto ou planta ainda não calibrada? A calibração chega na fase 2; até lá, imagem é sempre ilustrativa. */
-export const temImagemSemCalibrar = (croqui: Croqui): boolean => croqui.elementos.some((e) => e.tipo === 'imagem');
+export type MotivoSemEscala = 'nao-declarada' | 'sem-medida' | 'imagem' | 'perspectiva' | 'divergencia' | 'amarracao';
 
-export type MotivoSemEscala = 'nao-declarada' | 'sem-medida' | 'imagem' | 'divergencia';
-
-/** Por que o croqui não pode ter barra de escala. Vazio quando pode. */
-export const motivosSemEscala = lembrar((croqui): MotivoSemEscala[] => {
+const motivosDoDesenho = lembrar((croqui): MotivoSemEscala[] => {
   const motivos: MotivoSemEscala[] = [];
-  if (temImagemSemCalibrar(croqui)) motivos.push('imagem');
-  if (!temMedidaDigitada(croqui) || paredesPorMedir(croqui).length > 0) motivos.push('sem-medida');
+  const fotos = doTipo(croqui.elementos, 'imagem');
+  if (fotos.some((f) => f.perspectiva)) motivos.push('perspectiva');
+  if (fotos.some((f) => !f.perspectiva && calibracoesDe(croqui.elementos, f).length === 0)) motivos.push('imagem');
+  if (!temMedidaDigitada(croqui) || paredesPorMedir(croqui).length > 0 || viasPorMedir(croqui).length > 0) motivos.push('sem-medida');
   if (divergencias(croqui).length > 0) motivos.push('divergencia');
   if (!croqui.emEscala) motivos.push('nao-declarada');
   return motivos;
 });
 
+/** O desenho tem o tamanho do local? Só então dá para pôr um vestígio no lugar pelas distâncias. */
+export const desenhoEmEscala = (croqui: Croqui): boolean => motivosDoDesenho(croqui).length === 0;
+
+/** Vestígios amarrados que não estão onde as distâncias dizem: falta escolher o lugar, ou nenhum lugar serve. */
+export const foraDoLugar = lembrar((croqui): Vestigio[] => {
+  if (!desenhoEmEscala(croqui)) return [];
+  const mm = metrosPorMm(croqui.folha);
+  return doTipo(croqui.elementos, 'vestigio').filter((v) => ligacoes(croqui.elementos, v).some((l) => !confere(l.medida.valor, distancia(l.de, l.ate), mm)));
+});
+
+/** Por que o croqui não pode ter barra de escala. Vazio quando pode. */
+export const motivosSemEscala = lembrar((croqui): MotivoSemEscala[] => (foraDoLugar(croqui).length > 0 ? ['amarracao'] : motivosDoDesenho(croqui)));
+
 /** A barra de escala e as medidas calculadas só existem quando isto é verdadeiro. */
 export const temEscala = (croqui: Croqui): boolean => motivosSemEscala(croqui).length === 0;
 
-/** Fontes das medidas informadas, na ordem em que aparecem. A primeira leva *, a segunda **, e assim por diante. */
-export const fontesInformadas = lembrar((croqui): string[] => {
-  const fontes: string[] = [];
-  for (const e of mediveis(croqui)) {
-    if (e.medida.tipo !== 'informada' || !aparece(croqui, e)) continue;
-    if (!fontes.includes(e.medida.fonte)) fontes.push(e.medida.fonte);
-  }
-  return fontes;
-});
+/** As linhas da amarração deste vestígio saem na imagem? Não enquanto o marcador estiver fora do lugar delas. */
+export const mostraAmarracao = (croqui: Croqui, v: Vestigio): boolean =>
+  !!v.amarracao && !foraDoLugar(croqui).includes(v) && croqui.saida.amarracao && visivel(croqui, v) && croqui.camadas.medidas.visivel;
 
-const aparece = (croqui: Croqui, e: Medivel): boolean => (e.tipo === 'parede' ? e.mostrarMedida : true) && visivel(croqui, e);
+const aparece = (croqui: Croqui, e: Medivel): boolean => (e.tipo === 'parede' ? e.mostrarMedida : e.mostrar) && visivel(croqui, e);
+
+/** Todas as medidas que aparecem na imagem, em qualquer tipo de elemento. */
+function medidasNaImagem(croqui: Croqui): (Medida | MedidaDaAmarracao)[] {
+  return croqui.elementos.flatMap((e: Elemento): (Medida | MedidaDaAmarracao)[] => {
+    if (e.tipo === 'parede' || e.tipo === 'cota') return aparece(croqui, e) ? [e.medida] : [];
+    if (e.tipo === 'via') return e.mostrarMedidas && visivel(croqui, e) && croqui.camadas.medidas.visivel ? lugaresDasMedidas(e).flatMap((l) => e.medidas[l.campo] ?? []) : [];
+    if (e.tipo === 'vestigio') return mostraAmarracao(croqui, e) ? ligacoes(croqui.elementos, e).map((l) => l.medida) : [];
+    return [];
+  });
+}
+
+/** Fontes das medidas informadas, na ordem em que aparecem. A primeira leva *, a segunda **, e assim por diante. */
+export const fontesInformadas = lembrar((croqui): string[] => [
+  ...new Set(medidasNaImagem(croqui).flatMap((m) => (m.tipo === 'informada' ? [m.fonte] : []))),
+]);
 
 export interface TextoDaMedida {
   texto: string;
@@ -129,7 +162,7 @@ export interface TextoDaMedida {
 export const casasDaCalculada = (mm: number): number => (mm > 0.35 ? 1 : 2);
 
 /** Como a medida aparece na folha. Null quando ela não pode aparecer. */
-export function textoDaMedida(medida: Medida, noDesenho: number, comEscala: boolean, fontes: readonly string[], mm: number): TextoDaMedida | null {
+export function textoDaMedida(medida: Medida | MedidaDaAmarracao, noDesenho: number, comEscala: boolean, fontes: readonly string[], mm: number): TextoDaMedida | null {
   switch (medida.tipo) {
     case 'aferida':
       return { texto: escreverMedida(medida.valor, medida.casas), calculada: false };
@@ -140,12 +173,17 @@ export function textoDaMedida(medida: Medida, noDesenho: number, comEscala: bool
   }
 }
 
+/** Vai para a imagem enquanto a fonte não é escrita: a medida informada nunca fica passando por aferida. */
+export const FONTE_PENDENTE = 'fonte a indicar';
+
+export const notaDaFonte = (fonte: string, i: number): string => `${'*'.repeat(i + 1)} informada, não aferida no local: ${fonte}`;
+
 /** Notas do rodapé que explicam os sinais usados nas medidas. */
 export function notasDasMedidas(croqui: Croqui): string[] {
   const notas: string[] = [];
   if (temEscala(croqui) && mediveis(croqui).some((e) => e.medida.tipo === 'calculada' && aparece(croqui, e))) {
     notas.push('≈ calculada pelo desenho, não aferida no local');
   }
-  fontesInformadas(croqui).forEach((fonte, i) => notas.push(`${'*'.repeat(i + 1)} informada, não aferida no local: ${fonte}`));
+  fontesInformadas(croqui).forEach((fonte, i) => notas.push(notaDaFonte(fonte, i)));
   return notas;
 }

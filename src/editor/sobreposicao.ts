@@ -3,11 +3,12 @@
 import { ambienteDe } from '../desenho/ambiente.ts';
 import { contornoDoElemento } from '../desenho/elementos.ts';
 import { desenharFolha } from '../desenho/folha.ts';
+import { lugaresParaEscolher } from './acoes.ts';
 import { achar, novaParede } from '../dominio/croqui.ts';
 import { type Caixa, caixaDosPontos, distancia, meio, type Ponto, soma, vezes } from '../dominio/geometria.ts';
 import { casasDaCalculada, temEscala } from '../dominio/medidas.ts';
 import { escreverMedida } from '../dominio/numeros.ts';
-import { desenhoDaCota } from '../dominio/papel.ts';
+import { desenhoDaCota, MARCADOR_MM } from '../dominio/papel.ts';
 import { comprimento, corpoDaParede } from '../dominio/paredes.ts';
 import { type Croqui, doTipo, type Elemento, podeMexer } from '../dominio/tipos.ts';
 import { type Alca, alcasDe } from './alcas.ts';
@@ -79,11 +80,38 @@ function desenharNucleo(ctx: Ctx, e: EstadoDoEditor, croqui: Croqui, vista: Vist
       tracar(ctx, 1.4, AZUL, [6, 5]);
     }
   }
+  const opcoes = lugaresParaEscolher(e);
+  if (opcoes) return desenharLugares(ctx, opcoes, P, croqui, vista);
   const unico = escolhidos.length === 1 && e.ferramenta === 'selecionar' ? escolhidos[0]! : null;
   if (unico) for (const alca of alcasDe(croqui, unico, amb, pxPorMetro(croqui, vista), e.dedo)) desenharAlca(ctx, alca, P, e.dedo);
 
   if (e.ferramenta !== 'selecionar') desenharPrevia(ctx, e, croqui, P);
   else if (e.alvo && e.alvo.tipo !== 'livre') marca(ctx, P(e.alvo.ponto), true);
+}
+
+/** Os lugares em que o vestígio pode estar, com as mesmas distâncias. Quem sabe qual é o certo é o Perito. */
+function desenharLugares(ctx: Ctx, { lugares, escolhido, vestigio }: NonNullable<ReturnType<typeof lugaresParaEscolher>>, P: (m: Ponto) => Ponto, croqui: Croqui, vista: Vista): void {
+  const refs = vestigio.amarracao!.refs.map((id) => achar(croqui, id)).filter((r) => r?.tipo === 'referencia');
+  const raio = Math.max(17, MARCADOR_MM * ambienteDe(croqui).mm * pxPorMetro(croqui, vista) + 3);
+  lugares.forEach((lugar, i) => {
+    const p = P(lugar);
+    if (i !== escolhido) {
+      for (const r of refs) {
+        poligono(ctx, [P(r!), p], false);
+        tracar(ctx, 1.4, AZUL, [3, 5]);
+      }
+    }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, raio, 0, Math.PI * 2);
+    ctx.fillStyle = i === escolhido ? AZUL : '#fff';
+    ctx.fill();
+    tracar(ctx, 2.6, AZUL, i === escolhido ? [] : [6, 4]);
+    ctx.fillStyle = i === escolhido ? '#fff' : AZUL;
+    ctx.font = '700 16px Barlow, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(vestigio.numero), p.x, p.y + 1);
+  });
 }
 
 function destacar(ctx: Ctx, croqui: Croqui, x: Elemento, P: (m: Ponto) => Ponto, amb: ReturnType<typeof ambienteDe>, varios: boolean): void {
@@ -170,7 +198,7 @@ function desenharPrevia(ctx: Ctx, e: EstadoDoEditor, croqui: Croqui, P: (m: Pont
       tracar(ctx, 2, AZUL, [6, 5]);
     } else {
       poligono(ctx, [P(a), P(b)], false);
-      tracar(ctx, 2.2, AZUL, ferramenta === 'medida' ? [7, 5] : []);
+      tracar(ctx, 2.2, AZUL, ferramenta === 'medida' || ferramenta === 'calibrar' ? [7, 5] : []);
     }
     // Só há número para mostrar quando o croqui tem escala; e ele é calculado, daí o sinal.
     if ((parede || ferramenta === 'medida') && temEscala(croqui)) {

@@ -5,6 +5,7 @@ import { cantosGirados, distancia, girar, grausDe, normalizarGraus, type Ponto, 
 import { type Ambiente, centroDoMarcador, MARCADOR_MM, medidasDoTexto, NORTE_MM, tamanhoDesenhado } from '../dominio/papel.ts';
 import { paraFora, pontoNaParede } from '../dominio/paredes.ts';
 import { type Croqui, type Elemento, type Parede, podeMexer } from '../dominio/tipos.ts';
+import { larguraDaPista, pontasDosBracos, raioDeFora } from '../dominio/vias.ts';
 
 export type Alca =
   | { tipo: 'girar'; ponto: Ponto; base: Ponto }
@@ -12,7 +13,9 @@ export type Alca =
   | { tipo: 'ponta'; ponto: Ponto; lado: 'a' | 'b' }
   | { tipo: 'vertice'; ponto: Ponto; indice: number }
   | { tipo: 'borda'; ponto: Ponto; lado: 'a' | 'b' }
-  | { tipo: 'numero'; ponto: Ponto };
+  | { tipo: 'numero'; ponto: Ponto }
+  /** Ponta de um braço da via: estica ou encurta o desenho. */
+  | { tipo: 'braco'; ponto: Ponto; indice: number };
 
 /** Distância da alça de girar até o objeto, em pixels. */
 const BRACO_PX = 34;
@@ -41,6 +44,13 @@ export function alcasDe(croqui: Croqui, e: Elemento, amb: Ambiente, px: number, 
         { tipo: 'borda', lado: 'b', ponto: soma(pontoNaParede(w, e.posicao + e.largura / 2), eixo) },
       ];
     }
+    case 'via':
+      return [
+        ...pontasDosBracos(e).map(({ indice, ponto }): Alca => ({ tipo: 'braco', indice, ponto })),
+        alcaDeGirar(e, e.forma === 'rotatoria' ? raioDeFora(e) : larguraDaPista(e) / 2, e.giro),
+      ];
+    case 'referencia':
+      return [{ tipo: 'numero', ponto: centroDoMarcador(e, amb.mm) }];
     case 'texto':
       return [alcaDeGirar(e, medidasDoTexto(e, amb).altura / 2, e.giro)];
     case 'norte': {

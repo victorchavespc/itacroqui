@@ -1,7 +1,7 @@
 // Peças usadas pelos testes. Tudo inventado; nenhum dado de caso real.
 import type { Ambiente } from '../../src/dominio/papel.ts';
 import { criarCroqui } from '../../src/dominio/croqui.ts';
-import type { Cota, Croqui, Elemento, Medida, Parede, Vestigio } from '../../src/dominio/tipos.ts';
+import type { Amarracao, Cota, Croqui, Elemento, Imagem, Medida, MedidaDaAmarracao, Parede, Referencia, Vestigio, Via } from '../../src/dominio/tipos.ts';
 
 export const calculada: Medida = { tipo: 'calculada' };
 export const aferida = (valor: number, casas = 2): Medida => ({ tipo: 'aferida', valor, casas });
@@ -45,6 +45,7 @@ export const cota = (id: string, ax: number, ay: number, bx: number, by: number,
   b: { x: bx, y: by },
   afastamentoMm: 0,
   medida,
+  mostrar: true,
   travado: false,
 });
 
@@ -61,7 +62,78 @@ export const vestigio = (id: string, numero: number, x = 1, y = 1, simbolo: stri
   altura: 0.05,
   espelhar: false,
   marcadorMm: { dx: 0, dy: 0 },
+  medir: 'centro',
   travado: false,
+});
+
+export const referencia = (letra: string, x: number, y: number, ancora?: Referencia['ancora']): Referencia => ({
+  id: `ponto-${letra}`,
+  tipo: 'referencia',
+  letra,
+  descricao: `Ponto ${letra}`,
+  x,
+  y,
+  marcadorMm: { dx: 0, dy: 0 },
+  travado: false,
+  ...(ancora ? { ancora } : {}),
+});
+
+const trena = (valor: number): MedidaDaAmarracao => ({ tipo: 'aferida', valor, casas: 2 });
+export const triangulacao = (da: number, db: number, posicao: number | null = 0, mais: Partial<Amarracao> = {}): Amarracao => ({
+  tipo: 'triangulacao',
+  refs: ['ponto-A', 'ponto-B'],
+  medidas: [trena(da), trena(db)],
+  posicao,
+  ponto: 'c',
+  ...mais,
+});
+export const coordenadas = (x: number, y: number, posicao: number | null = 0, mais: Partial<Amarracao> = {}): Amarracao => ({
+  ...triangulacao(x, y, posicao),
+  tipo: 'coordenadas',
+  refs: ['ponto-A'],
+  ...mais,
+});
+
+export const foto = (largura = 8, altura = 6, mais: Partial<Imagem> = {}): Imagem => ({
+  id: 'foto',
+  tipo: 'imagem',
+  imagem: 'x',
+  x: largura / 2,
+  y: altura / 2,
+  giro: 0,
+  largura,
+  altura,
+  opacidade: 1,
+  perspectiva: false,
+  travado: true,
+  ...mais,
+});
+
+export const via = (forma: Via['forma'], mais: Partial<Via> = {}): Via => ({
+  id: 'via',
+  tipo: 'via',
+  forma,
+  x: 0,
+  y: 0,
+  giro: 0,
+  bracos: { reta: [12, 12], curva: [10, 10], cruzamento: [15, 15, 12, 12], t: [15, 15, 12], rotatoria: [22, 22, 20, 20] }[forma],
+  largura: 7,
+  transversal: 6,
+  canteiro: 0,
+  raio: 30,
+  ilha: 10,
+  anel: 6,
+  beira: 'nenhuma',
+  margem: 2,
+  angulo: 90,
+  esquina: 4,
+  faixas: 2,
+  maoUnica: false,
+  divisoria: 'tracejada',
+  medidas: {},
+  mostrarMedidas: true,
+  travado: false,
+  ...mais,
 });
 
 export const croquiCom = (elementos: Elemento[], mudar: Partial<Croqui> = {}): Croqui => ({

@@ -1,14 +1,17 @@
 // Quanto espaço cada elemento ocupa, contando textos, marcadores e cotas. É o que faz a folha crescer.
+import { ligacoes } from './amarracao.ts';
 import { type Caixa, caixaDosPontos, cantosGirados, crescerCaixa, girar, type Ponto, soma, unirCaixas, vezes } from './geometria.ts';
-import { fontesInformadas, medidaNoDesenho, temEscala, textoDaMedida } from './medidas.ts';
+import { fontesInformadas, medidaNoDesenho, mostraAmarracao, temEscala, textoDaMedida } from './medidas.ts';
 import {
   type Ambiente,
+  caixaDaLetra,
   cantosDoTexto,
   centroDoMarcador,
   COTA_TEXTO_MM,
   desenhoDaCota,
   desenhoDaCotaDaParede,
   type DesenhoDaCota,
+  desenhoDaMedidaDaVia,
   LINHA_MM,
   MARCADOR_MM,
   medidasDoTexto,
@@ -16,7 +19,8 @@ import {
   tamanhoDesenhado,
 } from './papel.ts';
 import { corpoDaParede, pontoNaParede, paraFora } from './paredes.ts';
-import { type Croqui, type Elemento, type Parede, visivel } from './tipos.ts';
+import { type Croqui, type Elemento, type MedidaDaVia, type Parede, type Via, visivel } from './tipos.ts';
+import { caixaDaVia, lugaresDasMedidas } from './vias.ts';
 
 /** Cantos do desenho do objeto, já com o tamanho mínimo de vestígio. */
 export function cantosDoObjeto(
@@ -36,6 +40,17 @@ export function cantosDoNorte(e: Ponto & { giro: number }, mm: number): Ponto[] 
   const { raio, topo } = NORTE_MM;
   const centro = soma(e, girar({ x: 0, y: ((raio - topo) / 2) * mm }, e.giro));
   return cantosGirados(centro, 2 * raio * mm, (raio + topo) * mm, e.giro);
+}
+
+/** Medidas da via que aparecem na imagem, com o texto de cada uma. */
+export function medidasMostradas(croqui: Croqui, v: Via, mm: number): { campo: MedidaDaVia; d: DesenhoDaCota; texto: string; raio: boolean }[] {
+  if (!v.mostrarMedidas || !croqui.camadas.medidas.visivel) return [];
+  return lugaresDasMedidas(v).flatMap((l) => {
+    const medida = v.medidas[l.campo];
+    const t = medida && medida.tipo !== 'calculada' ? textoDaMedida(medida, 0, false, fontesInformadas(croqui), mm) : null;
+    const raio = l.campo === 'raio';
+    return t ? [{ campo: l.campo, d: desenhoDaMedidaDaVia(l, mm), texto: raio ? `R = ${t.texto}` : t.texto, raio }] : [];
+  });
 }
 
 export function caixaDoElemento(croqui: Croqui, e: Elemento, amb: Ambiente): Caixa | null {
@@ -59,15 +74,21 @@ export function caixaDoElemento(croqui: Croqui, e: Elemento, amb: Ambiente): Cai
     }
     case 'cota': {
       const t = textoDaMedida(e.medida, medidaNoDesenho(e), temEscala(croqui), fontesInformadas(croqui), mm);
-      // Medida sem valor não vai para a imagem, então não ocupa lugar nela.
-      return t ? caixaDosPontos(pontosDaCota(desenhoDaCota(e, mm), t.texto, amb)) : null;
+      // Medida sem valor ou escondida não vai para a imagem, então não ocupa lugar nela.
+      return t && e.mostrar ? caixaDosPontos(pontosDaCota(desenhoDaCota(e, mm), t.texto, amb)) : null;
     }
     case 'vestigio': {
       const m = centroDoMarcador(e, mm);
       const r = MARCADOR_MM * mm;
       const marcador: Caixa = { x: m.x - r, y: m.y - r, largura: 2 * r, altura: 2 * r };
-      return e.simbolo === null ? marcador : unirCaixas([marcador, caixaDosPontos(cantosDoObjeto(e, amb))]);
+      const caixas = e.simbolo === null ? [marcador] : [marcador, caixaDosPontos(cantosDoObjeto(e, amb))];
+      if (mostraAmarracao(croqui, e)) for (const l of ligacoes(croqui.elementos, e)) caixas.push(caixaDosPontos([l.de, l.ate]));
+      return unirCaixas(caixas);
     }
+    case 'referencia':
+      return unirCaixas([caixaDosPontos([e]), caixaDaLetra(e, mm)]);
+    case 'via':
+      return unirCaixas([caixaDaVia(e), ...medidasMostradas(croqui, e, mm).map((m) => caixaDosPontos(pontosDaCota(m.d, m.texto, amb)))]);
     case 'simbolo':
       return caixaDosPontos(cantosDoObjeto(e, amb));
     case 'forma':

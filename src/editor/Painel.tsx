@@ -1,16 +1,19 @@
 // O que abre na gaveta do celular ou na coluna direita do computador.
-import type { ReactNode } from 'react';
-import { CampoTexto } from '../comum/campos.tsx';
+import { type ReactNode, useState } from 'react';
+import { CampoTexto, Escolha } from '../comum/campos.tsx';
 import { FormComodo } from '../comum/FormComodo.tsx';
+import { FormVia } from '../comum/FormVia.tsx';
 import { Icone, type NomeDoIcone } from '../comum/Icone.tsx';
 import { achar } from '../dominio/croqui.ts';
-import { abrirPainel, colocarComodo, colocarNorte, colocarTexto, fecharEdicao, pronto, usarFerramenta } from './acoes.ts';
+import { abrirPainel, colocarComodo, colocarNorte, colocarTexto, colocarVia, fecharEdicao, pronto, usarFerramenta } from './acoes.ts';
 import { type FerramentaDeDesenho, gravar, mudar, type Painel as NomeDoPainel, useEditor } from './estado.ts';
 import { Editar, nomeDoElemento } from './paineis/Editar.tsx';
+import { Amarrar } from './paineis/Amarrar.tsx';
+import { Calibrar } from './paineis/Calibrar.tsx';
 import { Camadas, ListaDeVestigios, SituacaoDaEscala } from './paineis/Listas.tsx';
 import { NovoVestigio, Simbolos } from './paineis/Simbolos.tsx';
 
-const TITULO: Record<Exclude<NomeDoPainel, 'editar'>, string> = {
+const TITULO: Record<Exclude<NomeDoPainel, 'editar' | 'amarrar'>, string> = {
   simbolos: 'Símbolos',
   vestigio: 'Qual vestígio?',
   lista: 'Vestígios',
@@ -18,7 +21,8 @@ const TITULO: Record<Exclude<NomeDoPainel, 'editar'>, string> = {
   escala: 'Escala',
   desenho: 'Desenhar',
   mais: 'Mais',
-  comodo: 'Outro cômodo',
+  comodo: 'Cômodo ou via',
+  calibrar: 'Foto ou planta',
   titulo: 'Título do croqui',
 };
 
@@ -40,15 +44,18 @@ const DESENHOS: readonly [FerramentaDeDesenho, NomeDoIcone, string][] = [
 ];
 
 function Mais({ larga }: { larga: boolean }) {
+  const { tipo } = useEditor((s) => s.croqui)!;
+  const textoNaBarra = larga || tipo === 'veiculo';
   return (
     <div className="grade">
-      {!larga && <BotaoDaGrade icone="texto" nome="Texto" fazer={() => colocarTexto()} />}
+      {!textoNaBarra && <BotaoDaGrade icone="texto" nome="Texto" fazer={() => colocarTexto()} />}
       {!larga && <BotaoDaGrade icone="desenho" nome="Desenho" fazer={() => abrirPainel('desenho')} />}
       <BotaoDaGrade icone="norte" nome="Norte" fazer={colocarNorte} />
       <BotaoDaGrade icone="escala" nome="Escala" fazer={() => abrirPainel('escala')} />
       {!larga && <BotaoDaGrade icone="lista" nome="Vestígios" fazer={() => abrirPainel('lista')} />}
       {!larga && <BotaoDaGrade icone="camadas" nome="Camadas" fazer={() => abrirPainel('camadas')} />}
-      <BotaoDaGrade icone="comodo" nome="Outro cômodo" fazer={() => abrirPainel('comodo')} />
+      {larga && tipo !== 'via' && <BotaoDaGrade icone="ponto-fixo" nome="Ponto fixo" fazer={() => usarFerramenta('ponto-fixo')} />}
+      <BotaoDaGrade icone="comodo" nome="Cômodo ou via" fazer={() => abrirPainel('comodo')} />
       <BotaoDaGrade
         icone="varios"
         nome="Escolher vários"
@@ -71,6 +78,30 @@ function Titulo() {
   );
 }
 
+function OutraBase() {
+  const { tipo } = useEditor((s) => s.croqui)!;
+  const [base, setBase] = useState<'comodo' | 'via'>(tipo === 'via' ? 'via' : 'comodo');
+  return (
+    <>
+      <Escolha rotulo="O que colocar" opcoes={[['comodo', 'Cômodo'], ['via', 'Via']]} valor={base} aoMudar={setBase} />
+      {base === 'comodo' ? <FormComodo previa={false} textoDoBotao="Colocar ao lado" aoCriar={colocarComodo} /> : <FormVia previa={false} textoDoBotao="Colocar abaixo" aoCriar={colocarVia} />}
+    </>
+  );
+}
+
+function Desenhar() {
+  const { tipo } = useEditor((s) => s.croqui)!;
+  return (
+    <div className="grade">
+      {DESENHOS.map(([id, icone, nome]) => (
+        <BotaoDaGrade key={id} icone={icone} nome={nome} fazer={() => usarFerramenta(id)} />
+      ))}
+      {/* Nesses croquis a parede é rara e não ocupa lugar na barra. */}
+      {(tipo === 'via' || tipo === 'veiculo') && <BotaoDaGrade icone="parede" nome="Parede" fazer={() => usarFerramenta('parede')} />}
+    </div>
+  );
+}
+
 export function ConteudoDoPainel({ painel, larga }: { painel: NomeDoPainel; larga: boolean }): ReactNode {
   switch (painel) {
     case 'simbolos':
@@ -84,17 +115,15 @@ export function ConteudoDoPainel({ painel, larga }: { painel: NomeDoPainel; larg
     case 'escala':
       return <SituacaoDaEscala />;
     case 'desenho':
-      return (
-        <div className="grade">
-          {DESENHOS.map(([id, icone, nome]) => (
-            <BotaoDaGrade key={id} icone={icone} nome={nome} fazer={() => usarFerramenta(id)} />
-          ))}
-        </div>
-      );
+      return <Desenhar />;
     case 'mais':
       return <Mais larga={larga} />;
     case 'comodo':
-      return <FormComodo previa={false} textoDoBotao="Colocar ao lado" aoCriar={colocarComodo} />;
+      return <OutraBase />;
+    case 'amarrar':
+      return <Amarrar />;
+    case 'calibrar':
+      return <Calibrar />;
     case 'titulo':
       return <Titulo />;
     case 'editar':
@@ -104,8 +133,9 @@ export function ConteudoDoPainel({ painel, larga }: { painel: NomeDoPainel; larg
 
 function useTituloDoPainel(painel: NomeDoPainel | null): string {
   return useEditor((s) => {
-    if (painel !== 'editar') return painel ? TITULO[painel] : '';
+    if (painel !== 'editar' && painel !== 'amarrar') return painel ? TITULO[painel] : '';
     const e = s.croqui && s.selecao.length === 1 ? achar(s.croqui, s.selecao[0]!) : undefined;
+    if (painel === 'amarrar') return e?.tipo === 'vestigio' ? `Amarrar o vestígio ${e.numero}` : 'Amarrar';
     return e ? nomeDoElemento(e) : 'Seleção';
   });
 }
@@ -113,7 +143,7 @@ function useTituloDoPainel(painel: NomeDoPainel | null): string {
 /** Gaveta que sobe de baixo, no celular. */
 export function Gaveta({ painel }: { painel: NomeDoPainel }) {
   const titulo = useTituloDoPainel(painel);
-  const edicao = painel === 'editar';
+  const edicao = painel === 'editar' || painel === 'amarrar';
   return (
     <section className={`gaveta gaveta-${painel}`} aria-label={titulo}>
       <header>
@@ -164,7 +194,7 @@ export function Lado() {
       ) : (
         <header>
           <h2>{titulo}</h2>
-          <button className="so-icone" aria-label="Fechar" onClick={() => (painel === 'editar' ? (fecharEdicao(), pronto()) : mudar({ painel: null }))}>
+          <button className="so-icone" aria-label="Fechar" onClick={() => (painel === 'editar' || painel === 'amarrar' ? (fecharEdicao(), pronto()) : mudar({ painel: null }))}>
             <Icone nome="fechar" />
           </button>
         </header>

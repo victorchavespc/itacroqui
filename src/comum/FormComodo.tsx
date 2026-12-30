@@ -6,7 +6,7 @@ import { type Base, montarComodo, type MedidasDoComodo } from '../dominio/bases.
 import { ajustarAoDesenho, criarCroqui, inserir } from '../dominio/croqui.ts';
 import { lerMedida } from '../dominio/numeros.ts';
 import type { Croqui } from '../dominio/tipos.ts';
-import { Interruptor } from './campos.tsx';
+import { CampoDeMedidaNova, Interruptor } from './campos.tsx';
 import { FolhaPronta } from './FolhaPronta.tsx';
 
 /** Croqui novo com um cômodo pronto. Só tem escala quando as medidas foram digitadas. */
@@ -53,26 +53,6 @@ export function FormComodo({
   }, [escolhida, adiadas, comMoveis]);
 
   const erro = (texto: string, lida: unknown) => (lida ? null : texto.trim() ? 'Digite um número, como 4,20.' : cobrar ? 'Falta esta medida.' : null);
-  const campo = (nome: string, texto: string, mudar: (t: string) => void, lida: unknown, exemplo: string) => (
-    <label className="campo">
-      {nome}
-      <span className={erro(texto, lida) ? 'entrada com-erro' : 'entrada'}>
-        <input
-          type="text"
-          inputMode="decimal"
-          enterKeyHint="done"
-          autoComplete="off"
-          placeholder={exemplo}
-          value={texto}
-          onChange={(e) => mudar(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-        />
-        <span aria-hidden="true">m</span>
-      </span>
-      {erro(texto, lida) && <span className="erro-do-campo">{erro(texto, lida)}</span>}
-    </label>
-  );
-
   return (
     <>
       <div className="chips" role="group" aria-label="Cômodo">
@@ -91,8 +71,8 @@ export function FormComodo({
       <fieldset className="grupo">
         <legend>Medidas internas, de parede a parede</legend>
         <div className="dupla">
-          {campo('Largura', largura, setLargura, l, 'ex.: 4,20')}
-          {campo('Comprimento', comprimento, setComprimento, c, 'ex.: 3,15')}
+          <CampoDeMedidaNova rotulo="Largura" texto={largura} aoMudar={setLargura} exemplo="ex.: 4,20" erro={erro(largura, l)} />
+          <CampoDeMedidaNova rotulo="Comprimento" texto={comprimento} aoMudar={setComprimento} exemplo="ex.: 3,15" erro={erro(comprimento, c)} />
         </div>
       </fieldset>
       {escolhida.moveis.length > 0 && <Interruptor rotulo="Colocar móveis comuns" detalhe="Depois é só arrastar ou apagar" ligado={comMoveis} aoMudar={setComMoveis} />}

@@ -44,3 +44,15 @@ export const ehIphone = (): boolean => /iPhone|iPad|iPod/.test(navigator.userAge
 
 export const instalado = (): boolean =>
   matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+/**
+ * Rola só a gaveta ou a coluna, até o elemento aparecer. `scrollIntoView` rolaria também o que está em volta dela, e o
+ * desenho sairia da tela.
+ */
+export function rolarAte(el: HTMLElement | null, noTopo = false): void {
+  const caixa = el?.closest<HTMLElement>('.conteudo');
+  if (!el || !caixa) return;
+  const [e, c] = [el.getBoundingClientRect(), caixa.getBoundingClientRect()];
+  if (noTopo || e.top < c.top) caixa.scrollTop += e.top - c.top - 4;
+  else if (e.bottom > c.bottom) caixa.scrollTop += Math.min(e.bottom - c.bottom + 10, e.top - c.top);
+}

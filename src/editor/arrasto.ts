@@ -1,12 +1,14 @@
 // Como cada elemento responde ao ser arrastado. Recebe o croqui do começo do gesto e quanto o dedo andou;
 // devolve o croqui daquele instante. Nada aqui depende da tela.
-import { resolverCotas } from '../dominio/ancoras.ts';
+import { acompanhar } from '../dominio/acompanhar.ts';
+import { fotoDaCota, pontaNaFoto } from '../dominio/calibracao.ts';
 import { achar, mover, trocar, trocarParedes } from '../dominio/croqui.ts';
 import { encaixarAbertura, encaixarObjeto, encaixarParedes, encaixarPonto, type Guia, type OpcoesDoPonto, type PontoEncaixado } from '../dominio/encaixe.ts';
 import { direcao, distancia, escalar, esquerda, mesmoPonto, type Ponto, projetar, soma, sub, vezes } from '../dominio/geometria.ts';
 import { type Ambiente, MARCADOR_MM } from '../dominio/papel.ts';
 import { comprimento, moverCanto, prenderNaParede } from '../dominio/paredes.ts';
-import { type Abertura, type Cota, type Croqui, doTipo, type Elemento, type Linha, type Parede, podeMexer, type Vestigio } from '../dominio/tipos.ts';
+import { type Abertura, type Cota, type Croqui, doTipo, type Elemento, type Linha, type Parede, podeMexer, type Referencia, type Vestigio, type Via } from '../dominio/tipos.ts';
+import { esticarBraco } from '../dominio/vias.ts';
 import { vaoLivre } from './acoes.ts';
 import { type Alca, giroPara, proporcional, redimensionar } from './alcas.ts';
 
@@ -25,7 +27,7 @@ export interface Condicoes {
   tol: number;
 }
 
-const passo = (croqui: Croqui, guias: Guia[] = [], alvo?: PontoEncaixado): Passo => ({ croqui: resolverCotas(croqui), guias, impedidas: [], ...(alvo ? { alvo } : {}) });
+const passo = (croqui: Croqui, guias: Guia[] = [], alvo?: PontoEncaixado): Passo => ({ croqui: acompanhar(croqui), guias, impedidas: [], ...(alvo ? { alvo } : {}) });
 
 export function arrastarElementos(base: Croqui, ids: readonly string[], d: Ponto, { amb, tol }: Condicoes): Passo {
   const alvos = ids.map((id) => achar(base, id)).filter((e): e is Elemento => !!e && podeMexer(base, e));
@@ -36,6 +38,7 @@ export function arrastarElementos(base: Croqui, ids: readonly string[], d: Ponto
     const e = alvos[0]!;
     if (e.tipo === 'abertura') return passo(arrastarAbertura(base, e, d, tol));
     if (e.tipo === 'cota') return passo(arrastarCota(base, e, d, amb.mm));
+    if (e.tipo === 'referencia') return arrastarReferencia(base, e, d, tol);
     if (tol > 0 && (e.tipo === 'simbolo' || e.tipo === 'forma')) {
       const r = encaixarObjeto(base, { ...e, x: e.x + d.x, y: e.y + d.y }, tol, ids);
       falta = { x: r.dx, y: r.dy };
@@ -69,6 +72,17 @@ function arrastarAbertura(base: Croqui, o: Abertura, d: Ponto, tol: number): Cro
   return posicao === null ? base : trocar<Abertura>(base, o.id, (x) => ({ ...x, parede: destino.id, posicao }));
 }
 
+/** Vestígio e outro ponto fixo não servem de apoio para um ponto fixo. */
+export const semLugarFixo = (croqui: Croqui): string[] =>
+  croqui.elementos.filter((e) => e.tipo === 'vestigio' || e.tipo === 'referencia' || e.tipo === 'cota').map((e) => e.id);
+
+/** O ponto fixo gruda na quina, no meio-fio ou no poste em que é solto, e passa a acompanhá-lo. */
+function arrastarReferencia(base: Croqui, r: Referencia, d: Ponto, tol: number): Passo {
+  const alvo = encaixarOuSoltar(base, soma(r, d), tol, { ignorar: semLugarFixo(base) });
+  const { ancora: _, ...solto } = r;
+  return passo(trocar(base, r.id, () => ({ ...solto, ...alvo.ponto, ...(alvo.ancora ? { ancora: alvo.ancora } : {}) })), alvo.guias, alvo);
+}
+
 /** Arrastar a medida afasta a linha dos pontos medidos; os pontos não mudam. */
 function arrastarCota(base: Croqui, c: Cota, d: Ponto, mm: number): Croqui {
   const n = esquerda(direcao(c.a, c.b));
@@ -94,11 +108,11 @@ export function arrastarAlca(base: Croqui, id: string, alca: Alca, para: Ponto, 
       return passo(trocar(base, id, (x) => ({ ...x, ...r }) as Elemento));
     }
     case 'numero': {
-      if (e.tipo !== 'vestigio') return passo(base);
+      if (e.tipo !== 'vestigio' && e.tipo !== 'referencia') return passo(base);
       const dx = (para.x - e.x) / amb.mm;
       const dy = (para.y - e.y) / amb.mm;
-      const juntar = e.simbolo === null && Math.hypot(dx, dy) < MARCADOR_MM * 1.2;
-      return passo(trocar<Vestigio>(base, id, (v) => ({ ...v, marcadorMm: juntar ? { dx: 0, dy: 0 } : { dx, dy } })));
+      const juntar = (e.tipo === 'referencia' || e.simbolo === null) && Math.hypot(dx, dy) < MARCADOR_MM * 1.2;
+      return passo(trocar<Vestigio | Referencia>(base, id, (v) => ({ ...v, marcadorMm: juntar ? { dx: 0, dy: 0 } : { dx, dy } })));
     }
     case 'vertice': {
       if (e.tipo !== 'linha') return passo(base);
@@ -106,11 +120,19 @@ export function arrastarAlca(base: Croqui, id: string, alca: Alca, para: Ponto, 
       const r = encaixarOuSoltar(base, para, tol, { origem: vizinho, angulos: true, ignorar: [id] });
       return passo(trocar<Linha>(base, id, (l) => ({ ...l, pontos: l.pontos.map((p, i) => (i === alca.indice ? r.ponto : p)) })), r.guias, r);
     }
+    case 'braco':
+      return e.tipo === 'via' ? passo(trocar<Via>(base, id, (v) => esticarBraco(v, alca.indice, para))) : passo(base);
     case 'borda':
       return e.tipo === 'abertura' ? passo(alargarAbertura(base, e, alca.lado, para)) : passo(base);
     case 'ponta': {
       if (e.tipo === 'cota') {
         const outra = alca.lado === 'a' ? e.b : e.a;
+        const foto = fotoDaCota(base.elementos, e);
+        if (foto) {
+          // Ponto marcado na imagem: vai exatamente para onde o dedo está.
+          const livre: PontoEncaixado = { ponto: para, tipo: 'livre', guias: [] };
+          return passo(trocar<Cota>(base, id, (c) => ({ ...c, [alca.lado]: pontaNaFoto(foto, para) })), [], livre);
+        }
         const r = encaixarOuSoltar(base, para, tol, { origem: outra, ...(outra.ancora ? { ancoraDaOrigem: outra.ancora } : {}), angulos: true, ignorar: [id] });
         const ponta = r.ancora ? { ...r.ponto, ancora: r.ancora } : { ...r.ponto };
         return passo(trocar<Cota>(base, id, (c) => ({ ...c, [alca.lado]: ponta })), r.guias, r);

@@ -431,6 +431,11 @@ button:disabled {
   color: #fff;
 }
 
+.chips.miudos button {
+  min-height: 40px;
+  padding: 4px 12px;
+}
+
 .chips.fila {
   flex-wrap: nowrap;
   overflow-x: auto;
@@ -455,6 +460,10 @@ button:disabled {
 .coluna:not(.exportar) > .previa .folha-pronta {
   max-width: 236px;
   margin: 0 auto;
+}
+
+.coluna:not(.exportar) > .previa.larga .folha-pronta {
+  max-width: 340px;
 }
 
 /* ------------------------------------------------------------ campos */
@@ -483,6 +492,17 @@ button:disabled {
 
 .grupo .dupla {
   align-items: start;
+}
+
+.tripla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(98px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.grupo > .nota {
+  margin-top: 8px;
 }
 
 .entrada {
@@ -632,6 +652,39 @@ button:disabled {
 .escolha label:has(:focus-visible) {
   outline: 3px solid var(--azul);
   outline-offset: -3px;
+}
+
+.ponto-fixo {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.ponto-fixo .chips button {
+  font-weight: 600;
+}
+
+.tabela {
+  overflow-x: auto;
+}
+
+.tabela table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.tabela th,
+.tabela td {
+  padding: 7px 8px;
+  border: 1px solid var(--borda);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tabela :is(th, td):first-child {
+  text-align: center;
 }
 
 /* ------------------------------------------------------------ editor */
@@ -957,6 +1010,11 @@ button:disabled {
   gap: 8px;
   min-height: 82px;
   font-weight: 600;
+}
+
+.linha-da-lista small {
+  display: block;
+  color: var(--suave);
 }
 
 .lista li {

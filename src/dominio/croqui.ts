@@ -1,5 +1,7 @@
 // Operações sobre o croqui. Todas recebem um croqui e devolvem outro; nenhuma altera o que recebeu.
-import { resolverCotas } from './ancoras.ts';
+import { acompanhar, presoPelaAmarracao } from './acompanhar.ts';
+import { proximaLetra } from './amarracao.ts';
+import { calibrar, fotoDaCota } from './calibracao.ts';
 import { caixaDoConteudo, caixaDoElemento } from './caixas.ts';
 import { ajustarFolha, crescerFolha } from './escala.ts';
 import {
@@ -44,6 +46,7 @@ import {
   type Parede,
   podeMexer,
   type TipoDeCroqui,
+  type Vestigio,
   VERSAO_DO_FORMATO,
 } from './tipos.ts';
 import { proximoNumero, renumerar } from './vestigios.ts';
@@ -77,16 +80,16 @@ export function criarCroqui(tipo: TipoDeCroqui, titulo: string): Croqui {
       medidas: CAMADA_ABERTA,
     },
     elementos: [],
-    saida: { titulo: true, legenda: true, pretoBranco: false },
+    saida: { titulo: true, legenda: true, pretoBranco: false, amarracao: true },
   };
 }
 
 type AmbienteSemEscala = Omit<Ambiente, 'mm'>;
 const medidor = (croqui: Croqui, amb: AmbienteSemEscala) => (mm: number) => caixaDoConteudo(croqui, { ...amb, mm });
 
-/** Depois de cada mudança: cotas acompanham, vestígios se renumeram e a folha cresce se for preciso. */
+/** Depois de cada mudança: cotas e vestígios amarrados acompanham, vestígios se renumeram e a folha cresce se for preciso. */
 export function arrumar(croqui: Croqui, amb: AmbienteSemEscala): Croqui {
-  const c = renumerar(resolverCotas(croqui));
+  const c = renumerar(acompanhar(croqui));
   const folha = crescerFolha(c.folha, medidor(c, amb));
   return { ...c, folha, alteradoEm: new Date().toISOString() };
 }
@@ -133,14 +136,26 @@ export function criarParede(croqui: Croqui, de: Ponto, ate: Ponto): { croqui: Cr
   return { croqui: fechou ? trocarParedes(com, espessuraParaFora(todas, parede.id)) : com, parede, fechou };
 }
 
-/** Apaga elementos e o que não existe sem eles: portas da parede apagada e cotas presas ao que sumiu. */
+/** Apaga elementos e o que não existe sem eles: portas da parede apagada, cotas e amarrações presas ao que sumiu. */
 export function remover(croqui: Croqui, ids: readonly string[]): Croqui {
   const fora = new Set(ids);
   for (const e of croqui.elementos) if (e.tipo === 'abertura' && fora.has(e.parede)) fora.add(e.id);
   for (const e of croqui.elementos) {
     if (e.tipo === 'cota' && ((e.a.ancora && fora.has(e.a.ancora.id)) || (e.b.ancora && fora.has(e.b.ancora.id)))) fora.add(e.id);
   }
-  return { ...croqui, elementos: croqui.elementos.filter((e) => !fora.has(e.id)) };
+  const elementos = croqui.elementos.flatMap((e): Elemento[] => {
+    if (fora.has(e.id)) return [];
+    if (e.tipo === 'vestigio' && e.amarracao?.refs.some((id) => fora.has(id))) return [semAmarracao(e)];
+    // O ponto fixo continua onde estava, sem a quina que o segurava.
+    if (e.tipo === 'referencia' && e.ancora && fora.has(e.ancora.id)) return [{ ...e, ancora: undefined }];
+    return [e];
+  });
+  return { ...croqui, elementos };
+}
+
+export function semAmarracao(v: Vestigio): Vestigio {
+  const { amarracao: _, ...resto } = v;
+  return resto;
 }
 
 /** Inclui na seleção todos os elementos dos mesmos grupos. */
@@ -152,7 +167,7 @@ export function comGrupo(croqui: Croqui, ids: readonly string[]): string[] {
 }
 
 function moverUm(e: Elemento, d: Ponto): Elemento {
-  if (ehObjeto(e) || e.tipo === 'texto' || e.tipo === 'norte') return { ...e, x: e.x + d.x, y: e.y + d.y };
+  if (ehObjeto(e) || e.tipo === 'texto' || e.tipo === 'norte' || e.tipo === 'via' || e.tipo === 'referencia') return { ...e, x: e.x + d.x, y: e.y + d.y };
   if (e.tipo === 'linha') return { ...e, pontos: e.pontos.map((p) => soma(p, d)) };
   if (e.tipo === 'cota') {
     return { ...e, a: e.a.ancora ? e.a : { ...e.a, ...soma(e.a, d) }, b: e.b.ancora ? e.b : { ...e.b, ...soma(e.b, d) } };
@@ -201,6 +216,7 @@ export function girarElementos(croqui: Croqui, ids: readonly string[], graus: nu
       if (e.tipo === 'parede') return { ...e, a: gira(e.a), b: gira(e.b) };
       if (e.tipo === 'linha') return { ...e, pontos: e.pontos.map(gira) };
       if (e.tipo === 'cota') return { ...e, a: e.a.ancora ? e.a : { ...e.a, ...gira(e.a) }, b: e.b.ancora ? e.b : { ...e.b, ...gira(e.b) } };
+      if (e.tipo === 'referencia') return { ...e, ...gira(e) };
       if ('x' in e) return { ...e, ...gira(e), giro: normalizarGraus(e.giro + graus) };
       return e;
     }),
@@ -214,6 +230,7 @@ export function duplicar(croqui: Croqui, ids: readonly string[], d: Ponto): { cr
   const novoPara = new Map(alvos.map((e) => [e.id, novoId()]));
   const grupoPara = new Map<string, string>();
   let numero = proximoNumero(croqui.elementos);
+  const letras: Elemento[] = [];
   const copias = alvos.flatMap((e): Elemento[] => {
     const id = novoPara.get(e.id)!;
     const grupo = e.grupo ? (grupoPara.get(e.grupo) ?? grupoPara.set(e.grupo, novoId()).get(e.grupo)!) : undefined;
@@ -235,11 +252,36 @@ export function duplicar(croqui: Croqui, ids: readonly string[], d: Ponto): { cr
       };
       return [{ ...base, medida: CALCULADA, a: ponta(base.a), b: ponta(base.b) }];
     }
-    if (base.tipo === 'vestigio') return [moverUm({ ...base, numero: numero++ }, d)];
+    if (base.tipo === 'vestigio') return [moverUm(semAmarracao({ ...base, numero: numero++ }), d)];
+    if (base.tipo === 'via') return [moverUm({ ...base, medidas: {} }, d)];
+    if (base.tipo === 'referencia') {
+      const copia = { ...base, letra: proximaLetra([...croqui.elementos, ...letras]), ancora: undefined };
+      letras.push(copia);
+      return [moverUm(copia, d)];
+    }
     return [moverUm(base, d)];
   });
   return { croqui: inserir(croqui, copias), novos: copias.filter((e) => e.tipo !== 'abertura' || !paredes.size).map((e) => e.id) };
 }
+
+/** Dá número a um objeto comum, que passa a contar como vestígio: entra na legenda e pode ser amarrado. */
+export function numerar(croqui: Croqui, id: string, dados: Pick<Vestigio, 'descricao' | 'medir' | 'marcadorMm'>): Croqui {
+  return trocarTipo(croqui, id, (e) => (e.tipo === 'simbolo' ? { ...e, ...dados, tipo: 'vestigio', numero: proximoNumero(croqui.elementos) } : e));
+}
+
+/** Tira o número: o vestígio volta a ser um objeto comum. */
+export function tirarNumero(croqui: Croqui, id: string): Croqui {
+  return trocarTipo(croqui, id, (e) => {
+    if (e.tipo !== 'vestigio' || e.simbolo === null) return e;
+    const { id: mesmo, grupo, travado, simbolo, x, y, giro, largura, altura, espelhar } = e;
+    return { id: mesmo, ...(grupo ? { grupo } : {}), travado, tipo: 'simbolo', simbolo, x, y, giro, largura, altura, espelhar };
+  });
+}
+
+const trocarTipo = (croqui: Croqui, id: string, mudar: (e: Elemento) => Elemento): Croqui => ({
+  ...croqui,
+  elementos: croqui.elementos.map((e) => (e.id === id ? mudar(e) : e)),
+});
 
 export function agrupar(croqui: Croqui, ids: readonly string[]): Croqui {
   const grupo = novoId();
@@ -301,8 +343,12 @@ export function ajustarDesenhoACota(croqui: Croqui, id: string): Croqui | null {
   if (c?.tipo !== 'cota' || c.medida.tipo === 'calculada') return null;
   const valor = c.medida.valor;
   const [ia, ib] = [c.a.ancora, c.b.ancora];
+  if (fotoDaCota(croqui.elementos, c)) return acompanhar(calibrar(croqui, id, valor));
+  const mesmo = ia && ia.id === ib?.id ? achar(croqui, ia.id) : undefined;
+  // Medida de um lado ao outro do mesmo objeto: é o tamanho dele que muda.
+  if (mesmo && ehObjeto(mesmo)) return podeMexer(croqui, mesmo) ? acompanhar(alargarObjeto(croqui, mesmo, c, valor)) : null;
   if (ia && ib && ia.id === ib.id && ['a', 'b'].includes(ia.ponto) && ['a', 'b'].includes(ib.ponto) && achar(croqui, ia.id)?.tipo === 'parede') {
-    return resolverCotas(redimensionar(croqui, ia.id, valor));
+    return acompanhar(redimensionar(croqui, ia.id, valor));
   }
   for (const lado of ['b', 'a'] as const) {
     const fixo = lado === 'b' ? c.a : c.b;
@@ -311,11 +357,21 @@ export function ajustarDesenhoACota(croqui: Croqui, id: string): Croqui | null {
     const falta = sub(destino, movel);
     if (!movel.ancora) return trocar<Cota>(croqui, id, (e) => ({ ...e, [lado]: { ...destino } }));
     const alvo = achar(croqui, movel.ancora.id);
-    if (!alvo || !podeMexer(croqui, alvo) || !(ehObjeto(alvo) || alvo.tipo === 'linha')) continue;
-    if (fixo.ancora?.id === alvo.id) continue;
-    return resolverCotas(mover(croqui, comGrupo(croqui, [alvo.id]), falta).croqui);
+    if (!alvo || !podeMexer(croqui, alvo) || presoPelaAmarracao(croqui, alvo)) continue;
+    if (!(ehObjeto(alvo) || alvo.tipo === 'linha' || (alvo.tipo === 'referencia' && !alvo.ancora))) continue;
+    if (alvo.tipo === 'imagem' || fixo.ancora?.id === alvo.id) continue;
+    return acompanhar(mover(croqui, comGrupo(croqui, [alvo.id]), falta).croqui);
   }
   return null;
+}
+
+/** Largura ou comprimento que faz a cota bater. Medida em diagonal, ou de objeto que não estica, muda os dois. */
+function alargarObjeto(croqui: Croqui, e: Extract<Elemento, { largura: number; altura: number; giro: number }>, c: Cota, valor: number): Croqui {
+  const f = valor / Math.max(1e-9, medidaNoDesenho(c));
+  const d = girar(direcao(c.a, c.b), -e.giro);
+  const [aoLongoDaLargura, aoLongoDaAltura] = [Math.abs(d.x) > 0.999, Math.abs(d.y) > 0.999];
+  const [fl, fa] = aoLongoDaLargura ? [f, 1] : aoLongoDaAltura ? [1, f] : [f, f];
+  return { ...croqui, elementos: croqui.elementos.map((x) => (x.id === e.id ? ({ ...x, largura: e.largura * fl, altura: e.altura * fa } as Elemento) : x)) };
 }
 
 /** A cota já tem a medida digitada no desenho? */
@@ -336,7 +392,7 @@ export function conteudoDoComodo(croqui: Croqui, idParede: string): string[] {
     if (e.tipo === 'abertura') return paredes.some((w) => w.id === e.parede);
     if (e.tipo === 'linha') return e.pontos.every(dentro);
     if (e.tipo === 'cota') return dentro(e.a) && dentro(e.b);
-    if (e.tipo === 'norte' || e.tipo === 'imagem') return false;
+    if (e.tipo === 'norte' || e.tipo === 'imagem' || e.tipo === 'via') return false;
     return dentro(e);
   });
   return ids.map((e) => e.id);
