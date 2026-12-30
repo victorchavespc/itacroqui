@@ -89,7 +89,7 @@ function desenharBicicletas(pincel: Pincel, v: Via): void {
   const { mm } = pincel.amb;
   for (const eixo of desenhoDaVia(v).eixos) {
     const faixa = v.maoUnica ? eixo.largura : eixo.largura / 2;
-    const altura = Math.min(faixa * 0.95, 3);
+    const altura = Math.min(faixa * 1.35, 3);
     if (altura / mm < 2.2) continue;
     const total = eixo.pontos.slice(1).reduce((t, p, i) => t + distancia(eixo.pontos[i]!, p), 0);
     const quantas = Math.max(1, Math.round(total / Math.max(8 * altura, 30 * mm)));

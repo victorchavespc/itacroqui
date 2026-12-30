@@ -4,6 +4,7 @@ import { CampoTexto, Escolha } from '../comum/campos.tsx';
 import { FormComodo } from '../comum/FormComodo.tsx';
 import { FormDados } from '../comum/FormDados.tsx';
 import { FormVia } from '../comum/FormVia.tsx';
+import { ir } from '../comum/rota.ts';
 import { Icone, type NomeDoIcone } from '../comum/Icone.tsx';
 import { achar } from '../dominio/croqui.ts';
 import { abrirPainel, colocarComodo, colocarNorte, colocarTexto, colocarVia, fecharEdicao, limparTudo, pronto, usarFerramenta } from './acoes.ts';
@@ -55,7 +56,7 @@ const DESENHOS: readonly [FerramentaDeDesenho, NomeDoIcone, string][] = [
 ];
 
 function Mais({ larga }: { larga: boolean }) {
-  const { tipo } = useEditor((s) => s.croqui)!;
+  const { id, tipo } = useEditor((s) => s.croqui)!;
   const textoNaBarra = larga || tipo === 'veiculo';
   return (
     <div className="grade">
@@ -78,6 +79,7 @@ function Mais({ larga }: { larga: boolean }) {
       <BotaoDaGrade icone="grade" nome="Grade" fazer={() => abrirPainel('grade')} />
       <BotaoDaGrade icone="girar" nome="Girar o desenho" fazer={() => abrirPainel('girar')} />
       <BotaoDaGrade icone="dados" nome="Dados do caso" fazer={() => abrirPainel('dados')} />
+      <BotaoDaGrade icone="cubo" nome="Ver em 3D" fazer={() => ir(`/croqui/${id}/3d`)} />
       <BotaoDaGrade icone="limpar" nome="Limpar tudo" fazer={limparTudo} />
     </div>
   );

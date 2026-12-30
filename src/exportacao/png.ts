@@ -1,8 +1,8 @@
 // PNG com a resolução gravada no arquivo. Sem isso o Word supõe 96 pontos por polegada e a imagem entra com
 // três vezes o tamanho certo.
-import { DPI, LARGURA_PX } from '../dominio/escala.ts';
+import { DPI, LARGURA_MM, LARGURA_PX } from '../dominio/escala.ts';
 import type { Croqui } from '../dominio/tipos.ts';
-import { folhaEmCanvas } from '../desenho/folha.ts';
+import { folhaEmCanvas, proporcaoDaFolha } from '../desenho/folha.ts';
 
 const ASSINATURA = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
@@ -64,12 +64,21 @@ export function comResolucao(png: Uint8Array, dpi: number): Uint8Array<ArrayBuff
   return saida;
 }
 
-export async function gerarPng(croqui: Croqui): Promise<Blob> {
-  const tela = folhaEmCanvas(croqui, LARGURA_PX);
+/** O iPhone não abre canvas com mais pontos que isto. */
+const MAIS_PONTOS = 16_000_000;
+
+/** Largura em pontos da imagem em alta definição: o dobro da comum, ou o que o aparelho aguentar. */
+export const larguraEmAlta = (proporcao: number): number => Math.floor(Math.min(2 * LARGURA_PX, Math.max(LARGURA_PX, Math.sqrt(MAIS_PONTOS / proporcao))));
+
+/** A imagem entra no Word sempre com 16 cm. Em alta definição ela só tem mais pontos. */
+export async function gerarPng(croqui: Croqui, { alta = false, transparente = croqui.saida.transparente }: { alta?: boolean; transparente?: boolean } = {}): Promise<Blob> {
+  const largura = alta ? larguraEmAlta(proporcaoDaFolha(croqui)) : LARGURA_PX;
+  const tela = folhaEmCanvas(croqui, largura, { transparente });
   const blob = await new Promise<Blob | null>((pronto) => tela.toBlob(pronto, 'image/png'));
   // Libera a memória na hora; no iPhone ela é pouca.
   tela.width = tela.height = 0;
   if (!blob) throw new Error('o navegador não conseguiu gerar a imagem');
-  const bytes = comResolucao(new Uint8Array(await blob.arrayBuffer()), DPI);
+  const dpi = alta ? (largura * 25.4) / LARGURA_MM : DPI;
+  const bytes = comResolucao(new Uint8Array(await blob.arrayBuffer()), dpi);
   return new Blob([bytes], { type: 'image/png' });
 }

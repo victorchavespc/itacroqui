@@ -19,7 +19,6 @@ import { paraTela, pxPorMetro, type Vista } from './vista.ts';
 type Ctx = CanvasRenderingContext2D;
 const AZUL = '#0a57d6';
 const CINZA = '#5a6066';
-const FUNDO = '#d9dcd8';
 
 export function desenharSobreposicao(ctx: Ctx, e: EstadoDoEditor): void {
   const croqui = croquiVisivel(e);
@@ -239,7 +238,7 @@ function desenharLupa(ctx: Ctx, e: EstadoDoEditor, croqui: Croqui, dedo: Ponto):
   ctx.save();
   ctx.beginPath();
   ctx.arc(c.x, c.y, raio, 0, Math.PI * 2);
-  ctx.fillStyle = FUNDO;
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--mesa');
   ctx.fill();
   ctx.save();
   ctx.clip();

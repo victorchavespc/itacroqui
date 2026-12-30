@@ -1,4 +1,4 @@
-import { Component, type ReactNode, useEffect, useLayoutEffect, useState } from 'react';
+import { Component, lazy, type ReactNode, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { fotosUsadas, lerCroqui } from './armazenamento/croquis.ts';
 import { abrirFotos } from './armazenamento/fotos.ts';
 import { AvisoNaTela } from './comum/AvisoNaTela.tsx';
@@ -7,12 +7,16 @@ import { ir, type Rota, useRota } from './comum/rota.ts';
 import { Editor } from './editor/Editor.tsx';
 import { abrirNoEditor, ler } from './editor/estado.ts';
 import { ligarSalvamento } from './editor/salvamento.ts';
+import { Ajuda } from './telas/Ajuda.tsx';
 import { Exportar } from './telas/Exportar.tsx';
 import { Inicio } from './telas/Inicio.tsx';
 import { EscolherBase, Novo } from './telas/Novo.tsx';
 
+/** A vista 3D é pesada: só é baixada por quem abre. */
+const Vista3D = lazy(() => import('./telas/Vista3D.tsx'));
+
 /** Abre o croqui do endereço e o mantém salvo enquanto se edita ou exporta. */
-function CroquiAberto({ id, exportar }: { id: string; exportar: boolean }) {
+function CroquiAberto({ id, tela }: { id: string; tela: 'editor' | 'exportar' | 'vista3d' }) {
   const [situacao, setSituacao] = useState<'abrindo' | 'pronto' | 'falta'>(() => (ler().croqui?.id === id ? 'pronto' : 'abrindo'));
   useEffect(() => {
     if (situacao !== 'abrindo') return;
@@ -47,18 +51,27 @@ function CroquiAberto({ id, exportar }: { id: string; exportar: boolean }) {
       </div>
     );
   }
-  return exportar ? <Exportar /> : <Editor />;
+  if (tela === 'editor') return <Editor />;
+  if (tela === 'exportar') return <Exportar />;
+  return (
+    <Suspense fallback={<p className="abrindo">Abrindo a vista 3D…</p>}>
+      <Vista3D />
+    </Suspense>
+  );
 }
 
 function Tela({ rota }: { rota: Rota }) {
   switch (rota.tela) {
     case 'inicio':
       return <Inicio />;
+    case 'ajuda':
+      return <Ajuda />;
     case 'novo':
       return rota.passo === 'tipo' ? <Novo /> : <EscolherBase tipo={rota.passo} />;
     case 'editor':
     case 'exportar':
-      return <CroquiAberto key={rota.id} id={rota.id} exportar={rota.tela === 'exportar'} />;
+    case 'vista3d':
+      return <CroquiAberto key={rota.id} id={rota.id} tela={rota.tela} />;
   }
 }
 

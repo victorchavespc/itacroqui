@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 66 60" fill="#fff" stroke="#15181b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M61.46 41.79L44.79 58.46L21.21 58.46L4.54 41.79L4.54 18.21L21.21 1.54L44.79 1.54L61.46 18.21Z"/>
-  <path fill="none" stroke-width="1.1" d="M57.48 40.14L43.14 54.48L22.86 54.48L8.52 40.14L8.52 19.86L22.86 5.52L43.14 5.52L57.48 19.86Z"/>
-  <path fill="none" stroke-width="2.2" d="M11 38V22H16Q19.5 22 19.5 26T16 30H11M23 38L27.5 22L32 38M24.6 33H30.4M35.5 38V22H40Q43.5 22 43.5 26T40 30H35.5M40 30L43.8 38M55 22H47.5V38H55M47.5 30H53.5"/>
+  <path data-real="#c8202b" d="M61.46 41.79L44.79 58.46L21.21 58.46L4.54 41.79L4.54 18.21L21.21 1.54L44.79 1.54L61.46 18.21Z"/>
+  <path fill="none" data-real-linha="#ffffff" stroke-width="1.1" d="M57.48 40.14L43.14 54.48L22.86 54.48L8.52 40.14L8.52 19.86L22.86 5.52L43.14 5.52L57.48 19.86Z"/>
+  <path fill="none" data-real-linha="#ffffff" stroke-width="2.2" d="M11 38V22H16Q19.5 22 19.5 26T16 30H11M23 38L27.5 22L32 38M24.6 33H30.4M35.5 38V22H40Q43.5 22 43.5 26T40 30H35.5M40 30L43.8 38M55 22H47.5V38H55M47.5 30H53.5"/>
 </svg>

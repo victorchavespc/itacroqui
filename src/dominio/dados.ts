@@ -28,3 +28,6 @@ export function combina(texto: string, busca: string): boolean {
     .split(/\s+/)
     .every((palavra) => onde.includes(palavra));
 }
+
+/** Texto onde a busca da tela inicial procura. */
+export const textoDaBusca = (titulo: string, dados?: Dados): string => (dados ? [titulo, dados.referencia, dados.municipio, dados.local].filter(Boolean).join(' ') : titulo);

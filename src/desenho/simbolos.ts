@@ -61,7 +61,7 @@ const COM_SOMBRA = new Set(['veiculos', 'animais', 'quarto', 'sala', 'cozinha', 
 const EM_PE = new Set(['arvore', 'poste', 'cone', 'edificacao', 'ponto-de-onibus', 'defensa-metalica']);
 const temSombra = (s: Simbolo | undefined): boolean => !!s && (COM_SOMBRA.has(s.categoria) || EM_PE.has(s.id));
 
-const LATARIA = '#d9dde0';
+export const LATARIA = '#d9dde0';
 const VIDRO = '#46555f';
 const DO_LOCAL: Record<string, readonly [string, string]> = {
   veiculos: ['#eceeef', VIDRO],
@@ -84,13 +84,15 @@ export interface Aparencia {
   cor?: CorDeObjeto;
   /** Texto no meio do símbolo, como o número da placa de velocidade. */
   escrito?: string;
+  /** Sem sombra nem brilho: na vista 3D eles vêm da luz da cena. */
+  chapado?: boolean;
 }
 
 /**
  * Desenha o símbolo ocupando o retângulo de `largura` por `altura`, em unidades de papel. A matriz leva
  * desse retângulo (com origem no canto) até a folha.
  */
-export function desenharSimbolo(pincel: Pincel, id: string, largura: number, altura: number, matriz: DOMMatrix, { cor, escrito }: Aparencia = {}): void {
+export function desenharSimbolo(pincel: Pincel, id: string, largura: number, altura: number, matriz: DOMMatrix, { cor, escrito, chapado = false }: Aparencia = {}): void {
   const arte = arteDoSimbolo(id);
   const simbolo = acharSimbolo(id);
   const { ctx } = pincel;
@@ -121,14 +123,14 @@ export function desenharSimbolo(pincel: Pincel, id: string, largura: number, alt
           caminho.addPath(original, local);
           return caminho;
         });
-  if (real && temSombra(simbolo)) sombra(pincel, desenho, lista);
+  if (real && !chapado && temSombra(simbolo)) sombra(pincel, desenho, lista);
   lista.forEach((caminho, i) => {
     const t = desenho.tracos[i]!;
     const pintado = t.pintura && cor;
     if (t.fundo) {
       ctx.fillStyle = pincel.cor(pintado ? COR_DO_OBJETO[cor] : real ? fundoReal(t, simbolo) : t.fundo);
       ctx.fill(caminho, t.regra);
-      if (real && t.pintura && simbolo?.categoria === 'veiculos') brilho(pincel, caminho, t.regra, largura, matriz);
+      if (real && !chapado && t.pintura && simbolo?.categoria === 'veiculos') brilho(pincel, caminho, t.regra, largura, matriz);
     }
     if (t.linha) {
       const detalhe = cor === 'preto' && !t.fundo && t.linha === TINTA;

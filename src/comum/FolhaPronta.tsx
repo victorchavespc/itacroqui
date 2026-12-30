@@ -19,14 +19,14 @@ export function FolhaPronta({ croqui, descricao }: { croqui: Croqui; descricao: 
 
   useEffect(() => {
     if (!largura || !tela.current) return;
-    const nova = folhaEmCanvas(croqui, Math.round(largura * Math.min(3, devicePixelRatio || 1)));
+    const nova = folhaEmCanvas(croqui, Math.round(largura * Math.min(3, devicePixelRatio || 1)), { transparente: croqui.saida.transparente });
     tela.current.width = nova.width;
     tela.current.height = nova.height;
     tela.current.getContext('2d')!.drawImage(nova, 0, 0);
   }, [croqui, largura, aberta]);
 
   return (
-    <div className="folha-pronta" ref={caixa}>
+    <div className={croqui.saida.transparente ? 'folha-pronta vazada' : 'folha-pronta'} ref={caixa}>
       <canvas ref={tela} role="img" aria-label={descricao} />
     </div>
   );

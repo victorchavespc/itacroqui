@@ -54,6 +54,9 @@ export function desenharFolha(
   ctx.restore();
 }
 
+/** Altura da folha inteira, com rodapé e título, para cada unidade de largura. */
+export const proporcaoDaFolha = (croqui: Croqui): number => (medirFolha(croqui).alturaTotal * POR_MM) / LARGURA;
+
 /** Folha inteira num canvas novo, com a largura pedida em pixels. */
 export function folhaEmCanvas(croqui: Croqui, larguraPx: number, como: Parameters<typeof desenharFolha>[2] = {}): HTMLCanvasElement {
   const m = medirFolha(croqui);

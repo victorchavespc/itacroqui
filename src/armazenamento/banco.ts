@@ -11,6 +11,8 @@ export interface Resumo {
   miniatura: string | null;
   /** Data do último arquivo .croqui salvo. */
   backupEm: string | null;
+  /** Título e dados do caso, para a busca. Falta nos croquis guardados antes dela. */
+  busca?: string;
 }
 
 export interface FotoGuardada {

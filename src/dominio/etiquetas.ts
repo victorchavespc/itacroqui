@@ -38,12 +38,15 @@ export function etiquetaAoLado(e: SimboloNoCroqui, texto: string, amb: Ambiente)
   return { dx: c.largura / amb.mm / 2 + larguraDaEtiqueta(texto, amb) / 2 + 1.2, dy: 0 };
 }
 
+/** Moto e bicicleta ficam sempre com a etiqueta ao lado: quando a folha cresce, ela as cobriria. */
+const MENOR_COM_ETIQUETA_DENTRO = 3;
+
 /** Em cima do objeto, quando cabe nele; ao lado, quando o cobriria. */
 export function novaEtiqueta(e: SimboloNoCroqui, texto: string, amb: Ambiente): Etiqueta {
   const [largura, altura] = [larguraDaEtiqueta(texto, amb), ETIQUETA_MM.altura];
   const c = caixaDosPontos(cantosDoObjeto(e, amb));
   const [l, h] = [c.largura / amb.mm, c.altura / amb.mm];
-  const cabe = h > altura * 1.15 && l > largura * 1.05 && Math.max(l / largura, h / altura) > 2.2;
+  const cabe = Math.max(e.largura, e.altura) > MENOR_COM_ETIQUETA_DENTRO && h > altura * 1.15 && l > largura * 1.05 && Math.max(l / largura, h / altura) > 2.2;
   return { texto, descricao: '', ...(cabe ? { dx: 0, dy: 0 } : etiquetaAoLado(e, texto, amb)) };
 }
 
