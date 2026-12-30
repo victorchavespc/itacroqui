@@ -322,8 +322,18 @@ try {
 }
 simctl('bootstatus', udid, '-b');
 let servidor = await abrirSite();
-simctl('openurl', udid, SITE);
-await esperar(20_000);
+// O iPhone simulado recém-ligado passa minutos arrumando a casa e recusa pedidos.
+await ate(
+  'o Safari',
+  async () => {
+    const inicio = Date.now();
+    simctl('openurl', udid, SITE);
+    console.log(`Safari aberto em ${Math.round((Date.now() - inicio) / 1000)}s`);
+    return true;
+  },
+  480_000,
+);
+await esperar(15_000);
 await captura('safari-aberto');
 const motorista = spawn('safaridriver', ['-p', String(PORTA)], { stdio: 'inherit' });
 await ate('o safaridriver', () => noAr(`http://localhost:${PORTA}/status`), 30_000);
