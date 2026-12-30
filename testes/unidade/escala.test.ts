@@ -63,9 +63,9 @@ describe('barra de escala', () => {
   });
 
   it('escolhe a unidade', () => {
-    expect(barraDeEscala({ largura: 5 }).rotulos).toEqual(['0', '1', '2m']);
-    expect(barraDeEscala({ largura: 6.4 }).rotulos).toEqual(['0', '1', '2m']);
-    expect(barraDeEscala({ largura: 3 }).rotulos).toEqual(['0', '0,5', '1m']);
+    expect(barraDeEscala({ largura: 5 }).rotulos).toEqual(['0', '1', '2\u00a0m']);
+    expect(barraDeEscala({ largura: 6.4 }).rotulos).toEqual(['0', '1', '2\u00a0m']);
+    expect(barraDeEscala({ largura: 3 }).rotulos).toEqual(['0', '0,5', '1\u00a0m']);
     expect(barraDeEscala({ largura: 1 }).rotulos[2]).toMatch(/cm$/);
     expect(barraDeEscala({ largura: 9000 }).rotulos[2]).toMatch(/km$/);
   });

@@ -24,8 +24,8 @@ describe('calculada nunca passa por aferida', () => {
   });
 
   it('sai com ≈ e marcada como calculada', () => {
-    expect(textoDaMedida(calculada, 3.204, true, [], 0.04)).toEqual({ texto: '≈3,20m', calculada: true });
-    expect(textoDaMedida(aferida(3.2), 9, true, [], 0.04)).toEqual({ texto: '3,20m', calculada: false });
+    expect(textoDaMedida(calculada, 3.204, true, [], 0.04)).toEqual({ texto: '≈3,20\u00a0m', calculada: true });
+    expect(textoDaMedida(aferida(3.2), 9, true, [], 0.04)).toEqual({ texto: '3,20\u00a0m', calculada: false });
   });
 
   it('não aparece num croqui sem escala', () => {
@@ -33,7 +33,7 @@ describe('calculada nunca passa por aferida', () => {
   });
 
   it('o número digitado aparece como foi digitado, mesmo que o desenho seja outro', () => {
-    expect(textoDaMedida(aferida(3.755, 3), 4.1, false, [], 0.04)!.texto).toBe('3,755m');
+    expect(textoDaMedida(aferida(3.755, 3), 4.1, false, [], 0.04)!.texto).toBe('3,755\u00a0m');
   });
 
   it('informada leva asterisco e a fonte vai para a nota', () => {
@@ -44,8 +44,8 @@ describe('calculada nunca passa por aferida', () => {
     ], { emEscala: true });
     const fontes = fontesInformadas(c);
     expect(fontes).toEqual(['planta do imóvel', 'manual']);
-    expect(textoDaMedida(informada(4, 'planta do imóvel'), 4, true, fontes, 0.04)!.texto).toBe('4,00m*');
-    expect(textoDaMedida(informada(3, 'manual'), 3, true, fontes, 0.04)!.texto).toBe('3,00m**');
+    expect(textoDaMedida(informada(4, 'planta do imóvel'), 4, true, fontes, 0.04)!.texto).toBe('4,00\u00a0m*');
+    expect(textoDaMedida(informada(3, 'manual'), 3, true, fontes, 0.04)!.texto).toBe('3,00\u00a0m**');
     expect(notasDasMedidas(c)).toEqual([
       '* informada, não aferida no local: planta do imóvel',
       '** informada, não aferida no local: manual',

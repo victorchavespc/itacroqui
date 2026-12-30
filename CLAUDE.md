@@ -33,7 +33,7 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
 - São três origens de medida: **aferida** (medida no local e digitada), **informada** (digitada, mas
   vinda de planta, fabricante ou terceiro; exige a fonte, que vai para a legenda) e **calculada**
   (tirada do desenho).
-- Na imagem: aferida em linha contínua, `4,20m`; informada com asterisco, `4,20m*`, e a fonte no
+- Na imagem: aferida em linha contínua, `4,20 m`; informada com asterisco, `4,20 m*`, e a fonte no
   rodapé; calculada em linha tracejada, itálico e `≈`. As diferenças valem em preto e branco.
 - Medida aferida ou informada que não bate com o desenho além da tolerância (2% ou 1 mm na imagem,
   o que for maior) tira a barra de escala até ser resolvida.
@@ -43,8 +43,7 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
   dois, uma sobre a outra. A medida dele conta da face de fora da parede em comum.
 - A cópia de uma parede ou medida vem **sem** a medida digitada: ninguém aferiu a cópia.
 - A medida digitada na parede é a **interna**, a que a trena mede. A espessura cresce para fora.
-- Formato: vírgula decimal e unidade junto do número (`4,20m`). A norma pede espaço, mas o dono decidiu manter
-  junto, para o croqui combinar com o texto do laudo. Não mudar.
+- Formato: vírgula decimal e espaço antes da unidade (`4,20 m`), como pede a norma. O espaço não quebra de linha.
 - Foto em perspectiva não pode ser calibrada por dois pontos: fica sem escala.
 - Triangulação tem duas posições possíveis: mostrar as duas e deixar o Perito tocar na certa.
 

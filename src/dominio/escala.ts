@@ -1,6 +1,6 @@
 // Papel e escala. A folha tem sempre 160 mm de largura no Word; o que muda é quantos metros cabem nela.
 import { type Caixa, centroDaCaixa, contemCaixa, unirCaixas } from './geometria.ts';
-import { escreverCurto } from './numeros.ts';
+import { comUnidade, escreverCurto } from './numeros.ts';
 
 /** Largura da imagem no Word: a área útil de uma página A4 com margens de 3 cm e 2 cm. */
 export const LARGURA_MM = 160;
@@ -89,6 +89,6 @@ export function barraDeEscala(folha: Pick<Caixa, 'largura'>): BarraDeEscala {
   return {
     trecho,
     trechoMm: trecho / mm,
-    rotulos: ['0', escreverCurto(trecho / fator), `${escreverCurto(total / fator)}${unidade}`],
+    rotulos: ['0', escreverCurto(trecho / fator), comUnidade(escreverCurto(total / fator), unidade)],
   };
 }
