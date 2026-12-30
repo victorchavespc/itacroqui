@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { distancia, distanciaAoSegmento, type Ponto } from '../../src/dominio/geometria.ts';
 import { esquemaCroqui, type Via } from '../../src/dominio/tipos.ts';
 import {
+  cabeNaPista,
   comMedida,
   daVia,
   desenhoDaVia,
   eixoPerto,
   esticarBraco,
   lugaresDasMedidas,
+  lugaresNaPista,
   maisPertoNaLinha,
   medidasQueDefinem,
   montarVia,
@@ -182,5 +184,38 @@ describe('símbolo posto sobre a via', () => {
   it('fora da pista, nada muda', () => {
     expect(eixoPerto([via('reta')], { x: 0, y: 40 })).toBeNull();
     expect(eixoPerto([], { x: 0, y: 0 })).toBeNull();
+  });
+
+  const frenagem = { largura: 1.62, altura: 8, naVia: 'ao-longo' } as const;
+
+  it('passou do meio-fio, da ponta da via ou por cima do canteiro: não cabe', () => {
+    const v = via('reta', { largura: 8 });
+    expect(cabeNaPista([v], { x: 0, y: 3 }, 1.62, 8, 90)).toBe(true);
+    expect(cabeNaPista([v], { x: 0, y: 3.9 }, 1.62, 8, 90)).toBe(false);
+    expect(cabeNaPista([v], { x: 9, y: 0 }, 1.62, 8, 90)).toBe(false);
+    expect(cabeNaPista([v], { x: 0, y: 0 }, 8, 4, 90)).toBe(true);
+    const avenida = via('reta', { largura: 7, canteiro: 2 });
+    expect(cabeNaPista([avenida], { x: 0, y: 1.2 }, 1.62, 8, 90)).toBe(false);
+    expect(cabeNaPista([avenida], { x: 0, y: 4 }, 1.62, 8, 90)).toBe(true);
+    expect(cabeNaPista([via('rotatoria')], { x: 0, y: 0 }, 1, 1, 0)).toBe(false);
+  });
+
+  it('entre os lugares possíveis, fica com os que deixam o símbolo inteiro na pista', () => {
+    const v = via('reta', { largura: 8 });
+    const emCimaDoMeioFio = { x: 0, y: 3.9 };
+    const justo = { x: 0, y: 3.1 };
+    const folgado = { x: 0, y: 2 };
+    expect(lugaresNaPista([v], [emCimaDoMeioFio, justo, folgado], frenagem)[0]).toEqual(folgado);
+    expect(lugaresNaPista([v], [emCimaDoMeioFio, justo], frenagem)).toEqual([justo]);
+    expect(lugaresNaPista([v], [{ x: 0, y: 30 }], frenagem)).toEqual([]);
+  });
+
+  it('pista menor que o símbolo: ele fica no meio dela', () => {
+    expect(lugaresNaPista([via('reta', { largura: 1.5 })], [{ x: 1, y: 0.6 }], frenagem)).toEqual([{ x: 1, y: 0 }]);
+  });
+
+  it('a faixa de pedestres não passa da ponta da via', () => {
+    const lugares = lugaresNaPista([via('reta')], [{ x: 11.5, y: 1 }, { x: 9, y: 1 }], { largura: 7, altura: 4, naVia: 'de-borda-a-borda' });
+    expect(lugares).toEqual([{ x: 9, y: 0 }]);
   });
 });

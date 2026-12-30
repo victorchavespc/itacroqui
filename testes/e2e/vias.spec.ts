@@ -43,6 +43,21 @@ test('rua medida: tem escala, e a sinalização entra alinhada com a pista', asy
   expect(lerPng((await baixar(page, 'Salvar PNG')).bytes)).toMatchObject({ largura: 1890, dpi: 300 });
 });
 
+test('marca de frenagem entra inteira na pista, sem subir na calçada', async ({ page }) => {
+  await criarVia(page, 'Rua', { 'Largura da pista': '8,00', 'Largura da calçada': '2,00' });
+  for (let n = 1; n <= 3; n++) {
+    await botao(page, 'Vestígio').click();
+    await botao(page, 'Marcas de frenagem').click();
+    await quando(async () => (await elementos(page, 'vestigio')).length).toBe(n);
+    await terminar(page);
+  }
+  for (const marca of await elementos(page, 'vestigio')) {
+    expect(marca.giro).toBe(90);
+    expect(Math.abs(marca.y) + marca.largura / 2).toBeLessThanOrEqual(4);
+    expect(Math.abs(marca.x) + marca.altura / 2).toBeLessThanOrEqual(14);
+  }
+});
+
 test('cruzamento sem medidas ganha escala quando a última delas é digitada', async ({ page }) => {
   await criarVia(page, 'Cruzamento', {});
   await tocar(page, 0, 0);
