@@ -265,10 +265,11 @@ try {
     await esperar(3000);
     await captura('pagina-simples');
     const p = { x: 180, y: 300 };
-    // Na primeira vez o Safari mostra um balão de boas-vindas, que some com um toque.
-    for (let vez = 1; vez <= 8; vez++) {
+    // O aparelho recém-ligado demora a aceitar toques, e o Safari mostra um balão de boas-vindas que some com o primeiro.
+    const prazo = Date.now() + 480_000;
+    for (let vez = 1; Date.now() < prazo; vez++) {
       await naPagina(() => void (window.piloto.toques = []));
-      await aparelho.tocar(p);
+      await aparelho.tocar(p).catch((e: unknown) => console.log(`  ${String(e).slice(0, 300)}`));
       await esperar(1000);
       const ts = await naPagina(() => window.piloto.toques);
       const [t] = ts;
@@ -280,6 +281,8 @@ try {
     }
     throw new Error('nenhum toque virou clique nem na página simples');
   });
+
+  if (resultados[0]!.erro) throw new Error('sem toque na página simples não há como testar o site');
 
   await passo('tela inicial', async () => {
     await abrir();

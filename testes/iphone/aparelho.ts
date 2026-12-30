@@ -41,19 +41,23 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
   /** Repete só quando o AXe garante que nada chegou à tela. Na dúvida segue: quem diz se o toque valeu é a página. */
   const dedo = async (...a: string[]): Promise<void> => {
     for (let vez = 1; ; vez++) {
+      // Uma vez sim, outra não, pede o motivo detalhado da recusa.
+      const detalhado = vez % 2 === 0;
       try {
-        return void (await axe(...a));
+        return void (await rodar('axe', [...(detalhado ? ['--output', 'json'] : []), ...a, '--udid', udid, ...(detalhado ? ['--verbose'] : [])]));
       } catch (e) {
-        const motivo = String(e).replace(/\s+/g, ' ').slice(0, 300);
-        console.log(`  AXe (${vez}): ${motivo}`);
-        if (/Some input may have been sent/.test(motivo)) return;
-        if (!/No input was sent/.test(motivo) || vez === 8) throw e;
-        await esperar(1000);
+        const { message = '', stdout = '', stderr = '' } = e as { message?: string; stdout?: string; stderr?: string };
+        const motivo = `${stdout} ${stderr || message}`.replace(/\s+/g, ' ').trim();
+        if (vez <= 4) console.log(`  AXe ${a[0]} (${vez}): ${motivo.slice(0, 700)}`);
+        if (/Some input may have been sent|inputFailed/.test(motivo)) return;
+        if (vez === 14 || (!detalhado && !/No input was sent|busy/i.test(motivo))) throw new Error(`AXe ${a[0]} (${vez} vezes): ${motivo.slice(0, 300)}`, { cause: e });
+        await esperar(1500);
       }
     }
   };
   await simctl('boot', udid).catch(() => '');
   await simctl('bootstatus', udid, '-b');
+  await rodar('open', ['-a', 'Simulator']).catch((e: unknown) => console.log(`  a janela do simulador não abriu: ${String(e).slice(0, 200)}`));
   return {
     nome: `${modelo}, iOS ${achado.versao}`,
     abrir: async (endereco) => {
