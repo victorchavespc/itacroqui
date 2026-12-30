@@ -90,6 +90,8 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
 - Os dados do caso ficam no aparelho e no arquivo `.croqui`, e só saem no PDF.
 - Quadriculado: o lado é em metros. Grudar nas linhas é opção à parte.
 - Girar o desenho inteiro não muda medida nenhuma. É recusado quando há vestígio medido pela horizontal da folha.
+- Sinalização, veículo e marca comprida entram alinhados com a pista e inteiros dentro dela, sem passar do meio-fio nem
+  cobrir canteiro ou ilha. É só o ponto de partida: o Perito gira e arrasta para onde quiser.
 
 **Vista em 3D** (pedida pelo dono depois da fase 2)
 - É ilustrativa: ninguém mediu as alturas. O aviso "Vista 3D ilustrativa, sem escala. Alturas não medidas." fica na tela e
@@ -98,8 +100,6 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
 - Corpo e pessoas são bonecos de uma cor só, sem rosto, ferimento ou sexo.
 - "De quem dirige" só vale para veículo em pé. A luz é só para dar volume: não representa a hora.
 - O three.js só é carregado ao abrir a vista.
-- Sinalização, veículo e marca comprida entram alinhados com a pista e inteiros dentro dela, sem passar do meio-fio nem
-  cobrir canteiro ou ilha. É só o ponto de partida: o Perito gira e arrasta para onde quiser.
 
 **Armazenamento**
 - IndexedDB com salvamento automático. O Safari pode apagar os dados de um site que fica sete dias de
