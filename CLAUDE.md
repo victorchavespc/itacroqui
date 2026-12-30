@@ -43,7 +43,8 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
   dois, uma sobre a outra. A medida dele conta da face de fora da parede em comum.
 - A cópia de uma parede ou medida vem **sem** a medida digitada: ninguém aferiu a cópia.
 - A medida digitada na parede é a **interna**, a que a trena mede. A espessura cresce para fora.
-- Formato: vírgula decimal e unidade junto do número (`4,20m`).
+- Formato: vírgula decimal e unidade junto do número (`4,20m`). A norma pede espaço, mas o dono decidiu manter
+  junto, para o croqui combinar com o texto do laudo. Não mudar.
 - Foto em perspectiva não pode ser calibrada por dois pontos: fica sem escala.
 - Triangulação tem duas posições possíveis: mostrar as duas e deixar o Perito tocar na certa.
 
