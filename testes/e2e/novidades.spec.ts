@@ -43,7 +43,7 @@ test('quadriculado: o que se arrasta para nos cruzamentos', async ({ page }) => 
   await quando(async () => (await elementos(page, 'vestigio')).length).toBe(1);
   const [v] = await elementos(page, 'vestigio');
   await arrastar(page, [v!.x, v!.y], [1.13, 1.42]);
-  await quando(async () => (await elementos(page, 'vestigio')).map((e) => [e.x, e.y])).toEqual([[1, 1.5]]);
+  await quando(async () => (await elementos(page, 'vestigio')).map((e) => [e.x, e.y])).toEqual([[expect.closeTo(1, 9), expect.closeTo(1.5, 9)]]);
 });
 
 test('muro e cerca são desenhados de um ponto ao outro e podem fazer curva', async ({ page }) => {
