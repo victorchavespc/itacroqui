@@ -248,9 +248,9 @@ async function consertar(): Promise<void> {
 /** Área que o dedo não rola tem de ficar parada: se rolar, o desenho sai da tela e não volta. */
 async function nadaEmpurrado(): Promise<void> {
   const empurrado = await naPagina(() => {
-    const presas = [...document.querySelectorAll('body, body *')].filter((e) => e.scrollTop > 0 && !(e instanceof HTMLTextAreaElement) && !/auto|scroll/.test(getComputedStyle(e).overflowY));
+    const presas = [...document.querySelectorAll('body, body *')].filter((e) => !(e instanceof HTMLTextAreaElement || e instanceof HTMLInputElement) && ((e.scrollTop > 0 && !/auto|scroll/.test(getComputedStyle(e).overflowY)) || (e.scrollLeft > 0 && !/auto|scroll/.test(getComputedStyle(e).overflowX))));
     const topo = (document.querySelector('#raiz')?.getBoundingClientRect().top ?? 0) - window.visualViewport!.offsetTop;
-    return [...presas.map((e) => `${e.tagName}.${e.className} ${e.scrollTop}`), ...(Math.abs(topo) > 3 ? [`o topo do site, ${topo}`] : [])];
+    return [...presas.map((e) => `${e.tagName}.${e.className} ${e.scrollLeft},${e.scrollTop}`), ...(Math.abs(topo) > 3 ? [`o topo do site, ${topo}`] : [])];
   });
   conferir(empurrado.length === 0, `saiu do lugar: ${empurrado.join(', ')}`);
 }
@@ -601,11 +601,19 @@ try {
       await aparelho.fecharNavegador().catch(() => {});
       await aparelho.abrir(`${SITE}?vez=${++vezes}&de-verdade${exportar}`);
       await ate('a página nova', async () => paginaAberta() !== antiga, 90_000);
-      await tocar('botao', botao);
-      await esperar(5000);
+      // A pergunta do iPhone para os programas da página: não dá para esperar resposta dela depois do toque.
+      await ate('o botão livre', () => naPagina(() => !document.querySelector('.botoes-de-saida button:disabled')));
+      await aparelho.tocar(naTela(await mirar('botao', botao)));
+      await esperar(3000);
       await captura(`ao-tocar-${nome}`);
+      await esperar(4000);
+      await captura(`depois-de-tocar-${nome}`);
       const escrito = await aparelho.escrito().catch((e: unknown) => String(e));
       writeFileSync(`${PASTA}/ao-tocar-${nome}.txt`, escrito);
+      const tapada = paginaAberta();
+      await aparelho.fecharNavegador().catch(() => {});
+      await aparelho.abrir(`${SITE}?vez=${++vezes}`);
+      await ate('o site de volta', async () => paginaAberta() !== tapada, 90_000);
       return [...new Set(escrito.match(/Do you want to download[^"]*|(Deseja|Quer|Você quer)[^"]*|Save to Files|Salvar em Arquivos|Save Image|Salvar Imagem|AirDrop|Download|Baixar|Transferir|Copiar?y?/g) ?? [])].join(', ');
     });
   }

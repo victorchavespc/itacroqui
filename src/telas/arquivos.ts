@@ -1,5 +1,6 @@
-// Salvar e abrir arquivos .croqui a partir das telas.
+// Salvar e abrir arquivos a partir das telas.
 import { avisar } from '../comum/avisos.ts';
+import { ehIphone, instalado } from '../comum/tela.ts';
 import { ArquivoInvalido, criarArquivo, type CroquiComFotos, lerArquivo, semConflito } from '../armazenamento/arquivo.ts';
 import { fotosUsadas, guardarFoto, lerCroqui, lerFoto, listarCroquis, marcarBackup, salvarCroqui } from '../armazenamento/croquis.ts';
 import { abrirFotos } from '../armazenamento/fotos.ts';
@@ -15,9 +16,9 @@ async function juntar(id: string): Promise<CroquiComFotos | null> {
   return { croqui, fotos: fotos.filter((f) => f !== undefined) };
 }
 
-/** Devolve false se a pessoa desistiu. */
-async function entregar(arquivo: Blob, nome: string): Promise<boolean> {
-  if (podeCompartilhar(TIPO, nome) && matchMedia('(pointer: coarse)').matches) {
+/** Entrega pelo menu do aparelho ou baixa. Devolve false se a pessoa desistiu. */
+async function entregar(arquivo: Blob, nome: string, peloMenu: boolean): Promise<boolean> {
+  if (peloMenu && podeCompartilhar(arquivo.type, nome)) {
     try {
       return await compartilhar(arquivo, nome);
     } catch (erro) {
@@ -29,6 +30,13 @@ async function entregar(arquivo: Blob, nome: string): Promise<boolean> {
   return true;
 }
 
+/**
+ * Salva uma imagem ou um PDF. No iPhone, o PDF baixado toma o lugar do site e perde o nome, e no site instalado não há
+ * botão de voltar: ali o arquivo vai pelo menu do aparelho, que tem "Salvar em Arquivos".
+ */
+export const salvarArquivo = (arquivo: Blob, nome: string): Promise<boolean> =>
+  entregar(arquivo, nome, ehIphone() && (arquivo.type === 'application/pdf' || instalado()));
+
 /** Um arquivo com um ou mais croquis. */
 export async function salvarBackup(ids: readonly string[]): Promise<void> {
   const itens = (await Promise.all(ids.map(juntar))).filter((i) => i !== null);
@@ -37,7 +45,7 @@ export async function salvarBackup(ids: readonly string[]): Promise<void> {
   const arquivo = new Blob([criarArquivo(itens)], { type: TIPO });
   const dia = new Date().toLocaleDateString('sv-SE');
   const nome = itens.length === 1 ? nomeDeArquivo(itens[0]!.croqui.titulo, 'croqui') : `itacroqui backup ${dia}.croqui`;
-  if (!(await entregar(arquivo, nome))) return;
+  if (!(await entregar(arquivo, nome, matchMedia('(pointer: coarse)').matches))) return;
   await marcarBackup(itens.map((i) => i.croqui.id));
   avisar({ texto: itens.length === 1 ? 'Arquivo .croqui salvo.' : `Backup de ${itens.length} croquis salvo.` });
 }

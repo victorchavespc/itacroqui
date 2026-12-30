@@ -100,6 +100,25 @@ test('exportar: estilos, fundo transparente, alta definição e PDF em A4', asyn
   expect(pdf.bytes.toString('latin1')).toContain('/MediaBox [0 0 595.276 841.89]');
 });
 
+test('no iPhone, o PDF vai pelo menu do aparelho, com o nome certo, e o PNG é baixado', async ({ page }) => {
+  await page.addInitScript(() => {
+    const enviados: string[] = [];
+    Object.defineProperties(navigator, {
+      userAgent: { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X)' },
+      canShare: { value: () => true },
+      share: { value: async ({ files }: { files: File[] }) => void enviados.push(`${files[0]!.name} ${files[0]!.type}`) },
+    });
+    Object.assign(window, { enviados });
+  });
+  const enviados = () => page.evaluate(() => (window as unknown as { enviados: string[] }).enviados);
+  await criarVia(page, 'Cruzamento', { 'Largura da pista': '8,10', 'Largura da transversal': '7,00' });
+  await botao(page, 'Exportar').click();
+  expect((await baixar(page, 'Salvar PNG')).nome).toBe('Croqui 01 - Cruzamento de vias.png');
+  expect(await enviados()).toEqual([]);
+  await botao(page, 'Salvar PDF').click();
+  await expect.poll(enviados).toEqual(['Croqui 01 - Cruzamento de vias.pdf application/pdf']);
+});
+
 test('início: busca entre os croquis e backup de todos', async ({ page }) => {
   const exemplo = JSON.parse(await readFile('testes/exemplos/croqui-da-fase-2.json', 'utf8')) as Croqui;
   const titulos = ['Colisão na avenida', 'Quarto', 'Sala', 'Praça', 'Garagem'];

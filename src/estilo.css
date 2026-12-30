@@ -239,7 +239,7 @@ button:disabled {
 
 .tela {
   flex: 1;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
 }
 
@@ -921,7 +921,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
 }
@@ -979,7 +979,7 @@ button:disabled {
 }
 
 .gaveta-simbolos .grade {
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
@@ -1334,7 +1334,7 @@ dialog h2 {
     width: calc(88px + env(safe-area-inset-left));
     padding: 8px 6px 8px calc(6px + env(safe-area-inset-left));
     gap: 4px;
-    overflow-y: auto;
+    overflow: hidden auto;
     border-top: 0;
     border-right: 1px solid var(--divisa);
   }
@@ -1583,7 +1583,7 @@ kbd {
   display: grid;
   gap: 10px;
   max-height: 58%;
-  overflow-y: auto;
+  overflow: hidden auto;
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
   background: var(--fundo);
   border-top: 1px solid var(--divisa);

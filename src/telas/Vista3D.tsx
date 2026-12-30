@@ -9,10 +9,11 @@ import { LARGURA_MM } from '../dominio/escala.ts';
 import { doTipo } from '../dominio/tipos.ts';
 import { lugarDoMotorista, type PontoDeVista } from '../dominio/volumes.ts';
 import { useEditor } from '../editor/estado.ts';
-import { baixar, nomeDeArquivo } from '../exportacao/entrega.ts';
+import { nomeDeArquivo } from '../exportacao/entrega.ts';
 import { comResolucao } from '../exportacao/png.ts';
 import type { Ajustes } from '../tres/cena.ts';
 import { AVISO_DA_VISTA, LENTES, type Vista, Visor } from '../tres/visor.ts';
+import { salvarArquivo } from './arquivos.ts';
 
 const TAMANHOS = { hd: [1920, 1080, 'Full HD'], '4k': [3840, 2160, '4K'], a4: [3508, 2480, 'A4 deitado'] } as const;
 type Tamanho = keyof typeof TAMANHOS;
@@ -96,8 +97,8 @@ export default function Vista3D() {
       foto.width = foto.height = 0;
       if (!png) throw new Error('sem imagem');
       const bytes = comResolucao(new Uint8Array(await png.arrayBuffer()), (l * 25.4) / LARGURA_MM);
-      baixar(new Blob([bytes], { type: 'image/png' }), nomeDeArquivo(`${croqui.titulo} 3D`, 'png'));
-      avisar({ texto: 'Foto salva. Ela entra no Word com 16 cm de largura.' });
+      const salvou = await salvarArquivo(new Blob([bytes], { type: 'image/png' }), nomeDeArquivo(`${croqui.titulo} 3D`, 'png'));
+      if (salvou) avisar({ texto: 'Foto salva. Ela entra no Word com 16 cm de largura.' });
     } catch (erro) {
       console.error(erro);
       avisar({ texto: 'Não consegui tirar a foto. Tente um tamanho menor.', erro: true });

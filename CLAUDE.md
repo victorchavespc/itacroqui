@@ -87,6 +87,8 @@ O dono do projeto acompanha e testa **só pelo celular**, e não tem iPhone. Esc
   16 cm, com limite de 16 milhões de pontos por causa do iPhone.
 - PDF em A4 escrito aqui mesmo (`src/exportacao/pdf.ts`), sem biblioteca: dados do caso que o Perito preencheu, imagem com
   16 cm (ou o que couber) e a tabela de vestígios. Letra Helvetica, que todo leitor tem.
+- No iPhone o PDF vai pelo menu do aparelho ("Salvar em Arquivos"): baixado, ele toma o lugar do site. No site instalado na
+  Tela de Início, as imagens também (`salvarArquivo`, em `src/telas/arquivos.ts`).
 - Os dados do caso ficam no aparelho e no arquivo `.croqui`, e só saem no PDF.
 - Quadriculado: o lado é em metros. Grudar nas linhas é opção à parte.
 - Girar o desenho inteiro não muda medida nenhuma. É recusado quando há vestígio medido pela horizontal da folha.
