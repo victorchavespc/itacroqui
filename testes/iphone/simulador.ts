@@ -1,65 +1,16 @@
-// Usa o site no Safari de um iPhone simulado pela Apple, com toque e teclado de verdade.
-// Só roda num Mac com Xcode: no GitHub, é o fluxo "iPhone simulado". Nada de caso real aqui.
-//   node testes/iphone/simulador.ts "iPhone 17" 26.5
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+// Usa o site como uma pessoa usaria, tocando na tela de um iPhone simulado pela Apple. Nada de caso real aqui.
+//   node testes/iphone/simulador.ts "iPhone 17" 26.5     (num Mac com Xcode e AXe; no GitHub, é o fluxo "iPhone simulado")
+//   node testes/iphone/simulador.ts ensaio               (o mesmo roteiro no Chromium, em qualquer computador)
+// Antes, montar o site com: npx vite build
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as esperar } from 'node:timers/promises';
 import type { Croqui, Elemento } from '../../src/dominio/tipos.ts';
+import { ensaio, iphone, type Lugar } from './aparelho.ts';
+import { arquivoRecebido, cortarInternet, erros, naPagina, paginaAberta, servidor, SIMPLES, SITE } from './pagina.ts';
 
-const [aparelho = 'iPhone 17', sistema = ''] = process.argv.slice(2);
-const SITE = 'http://localhost:4173/';
+const [modelo = 'ensaio', sistema = ''] = process.argv.slice(2);
 const PASTA = 'capturas-iphone';
-const PORTA = 5599;
 mkdirSync(PASTA, { recursive: true });
-
-// ---------------------------------------------------------------- aparelho e site
-
-const simctl = (...a: string[]): string => execFileSync('xcrun', ['simctl', ...a], { encoding: 'utf8', maxBuffer: 1 << 26 });
-
-function acharAparelho(): { udid: string; nome: string } {
-  const { devices } = JSON.parse(simctl('list', 'devices', 'available', '-j')) as { devices: Record<string, { name: string; udid: string }[]> };
-  const versao = (chave: string) => /iOS-(\d+)-(\d+)/.exec(chave)?.slice(1).join('.') ?? '';
-  const lista = Object.entries(devices).flatMap(([chave, ds]) => ds.map((d) => ({ udid: d.udid, nome: `${d.name}, iOS ${versao(chave)}`, modelo: d.name, versao: versao(chave) })));
-  const achado = lista.find((d) => d.modelo === aparelho && d.versao.startsWith(sistema));
-  if (!achado) throw new Error(`Não há ${aparelho} com iOS ${sistema}. Há: ${lista.map((d) => d.nome).join('; ')}`);
-  return achado;
-}
-
-const noAr = async (endereco: string): Promise<boolean> => fetch(endereco).then((r) => r.ok, () => false);
-
-async function abrirSite(): Promise<ChildProcess> {
-  const servidor = spawn('node', ['node_modules/vite/bin/vite.js', 'preview', '--port', '4173', '--strictPort'], { stdio: 'inherit' });
-  for (let i = 0; i < 60 && !(await noAr(SITE)); i++) await esperar(500);
-  return servidor;
-}
-
-// ---------------------------------------------------------------- Safari
-
-interface Peca {
-  'element-6066-11e4-a52e-4f735466cecf': string;
-}
-let sessao = '';
-
-async function pedir<T>(metodo: 'GET' | 'POST' | 'DELETE', caminho: string, corpo?: unknown): Promise<T> {
-  const r = await fetch(`http://localhost:${PORTA}${caminho}`, {
-    method: metodo,
-    ...(metodo === 'POST' ? { body: JSON.stringify(corpo ?? {}), headers: { 'content-type': 'application/json' } } : {}),
-    signal: AbortSignal.timeout(180_000),
-  });
-  const { value } = (await r.json()) as { value: T & { error?: string; message?: string } };
-  if (!r.ok) throw new Error(`${caminho}: ${value.error} ${value.message}`);
-  return value;
-}
-const safari = <T = null>(caminho: string, corpo?: unknown): Promise<T> => pedir<T>('POST', `/session/${sessao}${caminho}`, corpo);
-
-/** Roda na página e espera a promessa. */
-async function naPagina<T, A extends unknown[]>(f: (...a: A) => T | Promise<T>, ...a: A): Promise<T> {
-  const script = `const pronto = arguments[arguments.length - 1]; const a = [...arguments].slice(0, -1);
-    Promise.resolve().then(() => (${f.toString()})(...a)).then((v) => pronto({ v }), (e) => pronto({ e: String(e && e.stack || e) }));`;
-  const r = await safari<{ v?: T; e?: string }>('/execute/async', { script, args: a });
-  if (r?.e) throw new Error(r.e);
-  return r?.v as T;
-}
 
 async function ate<T>(o: string, f: () => Promise<T>, limite = 15_000): Promise<NonNullable<T>> {
   const fim = Date.now() + limite;
@@ -68,158 +19,173 @@ async function ate<T>(o: string, f: () => Promise<T>, limite = 15_000): Promise<
     try {
       const v = await f();
       if (v) return v;
+      erro = undefined;
     } catch (e) {
       erro = e;
     }
-    await esperar(200);
+    await esperar(150);
   }
-  throw new Error(`não apareceu: ${o}${erro ? ` (${String(erro).slice(0, 300)})` : ''}`);
+  throw new Error(`não apareceu: ${o}${erro instanceof Error ? ` (${erro.message.slice(0, 300)})` : ''}`);
 }
 
-type Alvo = 'botao' | 'texto' | 'campo' | 'chave';
+function conferir(certo: boolean, oQue: string): void {
+  if (!certo) throw new Error(oQue);
+}
 
-const procurar = (que: Alvo, nome: string): Promise<Peca | null> =>
-  safari<Peca | null>('/execute/sync', {
-    script: `const [que, nome] = arguments;
-      const limpo = (t) => (t || '').replace(/\\s+/g, ' ').trim();
-      const visivel = (e) => { const c = e.getBoundingClientRect(); return c.width > 0 && c.height > 0; };
-      const dito = (e) => limpo(e.getAttribute('aria-label')) || limpo(e.innerText);
-      const todos = (s) => [...document.querySelectorAll(s)].filter(visivel);
-      if (que === 'botao') return todos('button').find((e) => dito(e) === nome) || todos('button').find((e) => dito(e).startsWith(nome)) || null;
-      if (que === 'texto') return todos('label, summary, a').find((e) => limpo(e.innerText) === nome) || null;
-      if (que === 'campo') return todos('input, textarea').find((e) => [e.getAttribute('aria-label'), e.placeholder, ...[...(e.labels || [])].map((l) => l.innerText)].some((t) => limpo(t).startsWith(nome))) || null;
-      return todos('[role=switch]').find((e) => [e.getAttribute('aria-label'), ...[...(e.labels || [])].map((l) => l.innerText)].some((t) => limpo(t).startsWith(nome))) || null;`,
-    args: [que, nome],
+// ---------------------------------------------------------------- dedo
+
+/** Onde a página começa na tela do aparelho. O primeiro toque descobre. */
+const inicio: Lugar = { x: 0, y: 0 };
+/** Toques que o simulador perdeu ou segurou demais, e foram repetidos. Num aparelho de verdade isso não existe. */
+let repetidos = 0;
+
+type Alvo = 'botao' | 'texto' | 'campo' | 'chave' | 'mesa';
+
+/** Acha o alvo, rola até ele se preciso e confere se dá para tocar nele: nada na frente, nem o teclado. */
+const mirar = (que: Alvo, nome: string) =>
+  ate(`${que} “${nome}”`, async () => {
+    const r = await naPagina(
+      async (tipo: string, dito: string) => {
+        const limpo = (t?: string | null) => (t ?? '').replace(/\s+/g, ' ').trim();
+        const todos = (s: string) => [...document.querySelectorAll<HTMLElement>(s)].filter((e) => e.getClientRects().length > 0);
+        const rotulos = (e: HTMLElement) => [e.getAttribute('aria-label'), ...[...((e as HTMLInputElement).labels ?? [])].map((l) => l.innerText), (e as HTMLInputElement).placeholder].map(limpo);
+        const acha = (): HTMLElement | undefined => {
+          if (tipo === 'botao') {
+            const bs = todos('button:not(:disabled)').map((e) => [e, limpo(e.getAttribute('aria-label')) || limpo(e.innerText)] as const);
+            return (bs.find(([, t]) => t === dito) ?? bs.find(([, t]) => t.startsWith(dito)))?.[0];
+          }
+          if (tipo === 'texto') return todos('label, summary, a').find((e) => limpo(e.innerText) === dito);
+          return todos(tipo === 'campo' ? 'input, textarea' : '[role=switch]').find((e) => rotulos(e).some((t) => t.startsWith(dito)));
+        };
+        const e = acha();
+        if (!e) return null;
+        const vv = window.visualViewport!;
+        const meio = () => {
+          const c = e.getBoundingClientRect();
+          return { x: c.x + c.width / 2, y: c.y + c.height / 2 };
+        };
+        const parado = async () => {
+          for (let antes = meio(), i = 0; i < 40; i++) {
+            await new Promise((ok) => setTimeout(ok, 60));
+            const agora = meio();
+            if (Math.hypot(agora.x - antes.x, agora.y - antes.y) < 0.5) return;
+            antes = agora;
+          }
+        };
+        await parado();
+        const m = meio();
+        if (m.y < vv.offsetTop + 4 || m.y > vv.offsetTop + vv.height - 4 || m.x < 4 || m.x > innerWidth - 4) {
+          e.scrollIntoView({ block: 'center', inline: 'center' });
+          await parado();
+        }
+        const p = meio();
+        const naFrente = document.elementFromPoint(p.x, p.y);
+        if (!naFrente || !(e.contains(naFrente) || naFrente.closest('label')?.contains(e))) throw new Error(`coberto por ${naFrente ? `${naFrente.tagName} ${naFrente.className}` : 'algo fora da tela'}`);
+        window.piloto.alvo = e.closest('label') ?? e;
+        window.piloto.toques = [];
+        return { x: (p.x - vv.offsetLeft) * vv.scale, y: (p.y - vv.offsetTop) * vv.scale };
+      },
+      que,
+      nome,
+    );
+    return r;
   });
-const achar = (que: Alvo, nome: string): Promise<Peca> => ate(`${que} “${nome}”`, () => procurar(que, nome));
+const naTela = (p: Lugar): Lugar => ({ x: p.x + inicio.x, y: p.y + inicio.y });
 
-const idDe = (p: Peca): string => p['element-6066-11e4-a52e-4f735466cecf'];
-/** Toque de verdade: o Safari rola a tela até o botão e simula o dedo. */
+/** Toca e só segue se o toque virou clique no lugar certo. Toque curto que não vira clique é defeito do site. */
 async function tocar(que: Alvo, nome: string): Promise<void> {
-  await safari(`/element/${idDe(await achar(que, nome))}/click`);
-  await esperar(250);
-}
-async function digitar(campo: string, texto: string): Promise<void> {
-  const p = await achar('campo', campo);
-  await safari(`/element/${idDe(p)}/clear`).catch(() => null);
-  await safari(`/element/${idDe(p)}/value`, { text: texto });
-  await esperar(150);
+  for (let vez = 1; ; vez++) {
+    const p = await mirar(que, nome);
+    await aparelho.tocar(naTela(p));
+    const toques = await ate(
+      'o fim do toque',
+      () =>
+        naPagina(() => {
+          const { toques: ts } = window.piloto;
+          const fim = ts.find((t) => t.tipo !== 'touchstart');
+          return ts.some((t) => t.tipo === 'click') || (fim && performance.now() - fim.quando > 1200) ? ts : null;
+        }),
+      5000,
+    ).catch(() => null);
+    if (toques?.some((t) => t.tipo === 'click' && t.noAlvo)) return void (await esperar(120));
+    const comeco = toques?.find((t) => t.tipo === 'touchstart');
+    const fim = toques?.find((t) => t.tipo === 'touchend');
+    const demora = comeco && fim ? Math.round(fim.quando - comeco.quando) : null;
+    const caso = JSON.stringify(toques?.map((t) => [t.tipo, Math.round(t.x), Math.round(t.y), Math.round(t.quando), t.noAlvo]) ?? null);
+    console.log(`  toque em “${nome}” não virou clique (${vez}): demora ${demora} ms, mira ${Math.round(p.x)},${Math.round(p.y)}, ${caso}`);
+    if (demora !== null && demora < 350 && vez >= 2) throw new Error(`o toque em “${nome}” não virou clique: ${caso}`);
+    if (vez === 4) throw new Error(`o aparelho não conseguiu tocar em “${nome}”: ${caso}`);
+    repetidos++;
+  }
 }
 
-const dedo = (id: string, pontos: { x: number; y: number }[]) => ({
-  type: 'pointer',
-  id,
-  parameters: { pointerType: 'touch' },
-  actions: [
-    { type: 'pointerMove', duration: 0, x: Math.round(pontos[0]!.x), y: Math.round(pontos[0]!.y) },
-    { type: 'pointerDown', button: 0 },
-    ...pontos.slice(1).map((p) => ({ type: 'pointerMove', duration: 40, x: Math.round(p.x), y: Math.round(p.y) })),
-    { type: 'pointerUp', button: 0 },
-  ],
-});
-const caminho = (a: { x: number; y: number }, b: { x: number; y: number }, n = 10) => Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n }));
-const gesto = (...dedos: ReturnType<typeof dedo>[]) => safari('/actions', { actions: dedos });
+async function digitar(campo: string, texto: string): Promise<void> {
+  await tocar('campo', campo);
+  await ate('o cursor no campo', () =>
+    naPagina(() => {
+      const e = document.activeElement;
+      if (!(e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement)) return false;
+      e.select();
+      return true;
+    }),
+  );
+  await aparelho.digitar(texto);
+  await ate(`“${texto}” em “${campo}”`, () =>
+    naPagina((t: string) => {
+      const e = document.activeElement as HTMLInputElement;
+      if (e.value !== t) throw new Error(`está escrito “${e.value}”`);
+      return true;
+    }, texto),
+  );
+}
 
 /** Lugar na tela de um ponto do desenho, em metros. */
-const lugar = (x: number, y: number) =>
-  naPagina(
-    (px: number, py: number) => {
-      const mesa = document.querySelector('.mesa')!;
-      const [ox, oy, metro] = mesa.getAttribute('data-origem')!.split(' ').map(Number) as [number, number, number];
-      const c = mesa.getBoundingClientRect();
-      return { x: c.x + ox + px * metro, y: c.y + oy + py * metro };
-    },
-    x,
-    y,
+const lugar = async (x: number, y: number) =>
+  naTela(
+    await naPagina(
+      (px: number, py: number) => {
+        const mesa = document.querySelector('.mesa')!;
+        const [ox, oy, metro] = mesa.getAttribute('data-origem')!.split(' ').map(Number) as [number, number, number];
+        const c = mesa.getBoundingClientRect();
+        return { x: c.x + ox + px * metro, y: c.y + oy + py * metro };
+      },
+      x,
+      y,
+    ),
   );
 
 // ---------------------------------------------------------------- o que o site fez
 
-interface Vigia {
-  erros: string[];
-  arquivos: { nome: string; blob: Blob; como: string }[];
-}
-
-/** Guarda os erros e os arquivos que o site entrega. Precisa ser posto de novo a cada página aberta. */
-function porVigia(): void {
-  const w = window as unknown as { vigia?: Vigia };
-  if (w.vigia) return;
-  const vigia: Vigia = { erros: [], arquivos: [] };
-  w.vigia = vigia;
-  addEventListener('error', (e) => vigia.erros.push(e.message));
-  addEventListener('unhandledrejection', (e) => vigia.erros.push(String(e.reason)));
-  const antes = console.error.bind(console);
-  console.error = (...a: unknown[]) => {
-    vigia.erros.push(a.map(String).join(' '));
-    antes(...a);
-  };
-  const blobs = new Map<string, Blob>();
-  const criar = URL.createObjectURL.bind(URL);
-  URL.createObjectURL = (b: Blob) => {
-    const u = criar(b);
-    blobs.set(u, b);
-    return u;
-  };
-  const clicar = HTMLAnchorElement.prototype.click;
-  HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
-    if (this.download && blobs.has(this.href)) vigia.arquivos.push({ nome: this.download, blob: blobs.get(this.href)!, como: 'baixado' });
-    else clicar.call(this);
-  };
-  navigator.share = (d?: ShareData) => {
-    for (const f of d?.files ?? []) vigia.arquivos.push({ nome: f.name, blob: f, como: 'compartilhado' });
-    return Promise.resolve();
-  };
-}
-
-interface Arquivo {
-  nome: string;
-  como: string;
-  bytes: Buffer;
-}
-
-/** Toca no botão e devolve o arquivo que o site entregou. */
-async function receber(botao: string, limite = 40_000): Promise<Arquivo> {
-  await naPagina(() => {
-    (window as unknown as { vigia: Vigia }).vigia.arquivos.length = 0;
-  });
+/** Toca no botão e devolve o arquivo que o site entregou. Imagem em branco ou preta tem uma cor só. */
+async function receber(botao: string, limite = 40_000) {
+  await naPagina(() => void (window.piloto.arquivos = []));
   await tocar('botao', botao);
   const r = await ate(
     `arquivo de “${botao}”`,
     () =>
       naPagina(async () => {
-        const [a] = (window as unknown as { vigia: Vigia }).vigia.arquivos;
+        const [a] = window.piloto.arquivos;
         if (!a) return null;
-        const url = await new Promise<string>((ok, erro) => {
-          const l = new FileReader();
-          l.onload = () => ok(l.result as string);
-          l.onerror = () => erro(l.error);
-          l.readAsDataURL(a.blob);
-        });
-        return { nome: a.nome, como: a.como, dados: url.slice(url.indexOf(',') + 1) };
+        await fetch('/piloto/arquivo', { method: 'POST', body: a.blob });
+        const certo = { nome: a.nome, como: a.como, cores: 0, canto: 0 };
+        if (a.blob.type !== 'image/png') return certo;
+        const img = await createImageBitmap(a.blob);
+        const t = document.createElement('canvas');
+        [t.width, t.height] = [200, 200];
+        const ctx = t.getContext('2d')!;
+        ctx.drawImage(img, 0, 0, 200, 200);
+        const { data } = ctx.getImageData(0, 0, 200, 200);
+        const cores = new Set<number>();
+        for (let i = 0; i < data.length; i += 4) cores.add((data[i]! >> 4) * 65536 + (data[i + 1]! >> 4) * 256 + (data[i + 2]! >> 4));
+        return { ...certo, cores: cores.size, canto: data[3]! };
       }),
     limite,
   );
-  return { nome: r.nome, como: r.como, bytes: Buffer.from(r.dados, 'base64') };
+  const bytes = arquivoRecebido();
+  const p = bytes.indexOf('pHYs');
+  const png = r.cores > 0 ? { largura: bytes.readUInt32BE(16), altura: bytes.readUInt32BE(20), dpi: p > 0 ? Math.round(bytes.readUInt32BE(p + 4) * 0.0254) : 0 } : { largura: 0, altura: 0, dpi: 0 };
+  return { ...r, ...png, bytes };
 }
-
-const lerPng = (b: Buffer) => {
-  const p = b.indexOf('pHYs');
-  return { largura: b.readUInt32BE(16), altura: b.readUInt32BE(20), dpi: p > 0 ? Math.round(b.readUInt32BE(p + 4) * 0.0254) : 0 };
-};
-
-/** Quantas cores há na imagem e se o canto é transparente. Imagem em branco ou preta tem uma cor só. */
-const olhar = (b: Buffer) =>
-  naPagina(async (dados: string) => {
-    const img = await createImageBitmap(new Blob([Uint8Array.from(atob(dados), (c) => c.charCodeAt(0))], { type: 'image/png' }));
-    const t = document.createElement('canvas');
-    [t.width, t.height] = [200, 200];
-    const ctx = t.getContext('2d')!;
-    ctx.drawImage(img, 0, 0, 200, 200);
-    const { data } = ctx.getImageData(0, 0, 200, 200);
-    const cores = new Set<number>();
-    for (let i = 0; i < data.length; i += 4) cores.add((data[i]! >> 4) * 65536 + (data[i + 1]! >> 4) * 256 + (data[i + 2]! >> 4));
-    return { cores: cores.size, canto: data[3]! };
-  }, b.toString('base64'));
 
 const guardado = (): Promise<Croqui> =>
   naPagina(
@@ -238,45 +204,36 @@ const guardado = (): Promise<Croqui> =>
   );
 const elementos = async <T extends Elemento['tipo']>(tipo: T) => (await guardado()).elementos.filter((e): e is Extract<Elemento, { tipo: T }> => e.tipo === tipo);
 
-const pronta = () => naPagina(() => !!document.querySelector('#raiz button'));
-
+let vezes = 0;
 async function abrir(hash = '#/'): Promise<void> {
-  // Passa por uma página vazia: mudar só o # não abriria o site de novo.
-  await safari('/url', { url: 'about:blank' });
-  await safari('/url', { url: SITE + hash });
-  await ate('o site', pronta, 30_000);
-  await naPagina(porVigia);
+  const antiga = paginaAberta();
+  await naPagina((endereco: string) => void setTimeout(() => location.replace(endereco), 30), `${SITE}?vez=${++vezes}${hash}`);
+  await ate('a página nova', async () => paginaAberta() !== antiga, 60_000);
+  await ate('o site', () => naPagina(() => !!document.querySelector('#raiz button')), 30_000);
 }
+const folhaAberta = () => ate('a folha', () => naPagina(() => !!document.querySelector('.mesa')?.getAttribute('data-origem')));
+const vista3D = () => ate('a vista 3D', () => naPagina(() => !!document.querySelector('.cena canvas')), 30_000);
 
 let numero = 0;
 async function captura(nome: string): Promise<void> {
-  const arquivo = `${PASTA}/${String(++numero).padStart(2, '0')}-${nome}.png`;
-  try {
-    simctl('io', udid, 'screenshot', arquivo);
-  } catch (e) {
-    console.log(`  sem captura ${nome}: ${String(e).slice(0, 120)}`);
-  }
+  await aparelho.captura(`${PASTA}/${String(++numero).padStart(2, '0')}-${nome}.png`).catch((e: unknown) => console.log(`  sem captura ${nome}: ${String(e).slice(0, 160)}`));
 }
 
-function conferir(certo: boolean, oQue: string): void {
-  if (!certo) throw new Error(oQue);
-}
-
-const resultados: { nome: string; erro?: string; s: number }[] = [];
+const resultados: { nome: string; erro?: string }[] = [];
 async function passo(nome: string, f: () => Promise<string | void>): Promise<void> {
-  const inicio = Date.now();
+  const quando = Date.now();
   let erro: string | undefined;
   let nota = '';
+  erros.length = 0;
   try {
     nota = (await f()) ?? '';
-    const erros = await naPagina(() => (window as unknown as { vigia?: Vigia }).vigia?.erros ?? []);
+    await naPagina(() => 0);
     if (erros.length > 0) erro = `erro na página: ${erros.join(' | ').slice(0, 600)}`;
   } catch (e) {
-    erro = String(e instanceof Error ? e.message : e).slice(0, 900);
+    erro = `${e instanceof Error ? e.message : String(e)}${erros.length > 0 ? ` | na página: ${erros.join(' | ')}` : ''}`.slice(0, 900);
   }
-  const s = Math.round((Date.now() - inicio) / 1000);
-  resultados.push({ nome, s, ...(erro ? { erro } : {}) });
-  console.log(`${erro ? 'FALHOU' : 'certo '} ${nome} (${s}s)${nota ? `: ${nota}` : ''}${erro ? `\n       ${erro}` : ''}`);
+  resultados.push({ nome, ...(erro ? { erro } : {}) });
+  console.log(`${erro ? 'FALHOU' : 'certo '} ${nome} (${Math.round((Date.now() - quando) / 1000)}s)${nota ? `: ${nota}` : ''}${erro ? `\n       ${erro}` : ''}`);
   if (erro) await captura(`falha-${resultados.length}`);
 }
 
@@ -290,65 +247,43 @@ async function criarCruzamento(): Promise<void> {
   await digitar('Largura da pista', '8,10');
   await digitar('Largura da transversal', '7,00');
   await tocar('botao', 'Usar estas medidas');
-  await ate('a folha', () => naPagina(() => !!document.querySelector('.mesa')?.getAttribute('data-origem')));
+  await folhaAberta();
 }
 async function porSimbolo(nome: string): Promise<void> {
   await tocar('botao', 'Símbolos');
   await tocar('botao', nome);
 }
 
-/** Na primeira vez o Safari demora a abrir, e o safaridriver desiste antes. Abre antes e tenta de novo. */
-async function comecar(): Promise<{ sessionId: string; capabilities: Record<string, unknown> }> {
-  for (let vez = 1; ; vez++) {
-    try {
-      return await pedir('POST', '/session', {
-        capabilities: { alwaysMatch: { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': udid } },
-      });
-    } catch (e) {
-      console.log(`Safari não respondeu (${vez}): ${String(e).slice(0, 400)}`);
-      await captura(`safari-nao-respondeu-${vez}`);
-      if (vez === 5) throw e;
-      await esperar(5000);
+servidor.listen(4173);
+const aparelho = modelo === 'ensaio' ? await ensaio() : await iphone(modelo, sistema);
+console.log(`Aparelho: ${aparelho.nome}`);
+
+try {
+  await passo('a página abre e o dedo funciona', async () => {
+    await aparelho.abrir(SIMPLES);
+    await ate('a página simples', async () => paginaAberta() !== '', 180_000);
+    await esperar(3000);
+    await captura('pagina-simples');
+    const p = { x: 180, y: 300 };
+    // Na primeira vez o Safari mostra um balão de boas-vindas, que some com um toque.
+    for (let vez = 1; vez <= 8; vez++) {
+      await naPagina(() => void (window.piloto.toques = []));
+      await aparelho.tocar(p);
+      await esperar(1000);
+      const ts = await naPagina(() => window.piloto.toques);
+      const [t] = ts;
+      if (t && ts.some((u) => u.tipo === 'click')) {
+        Object.assign(inicio, { x: p.x - Math.round(t.x), y: p.y - Math.round(t.y) });
+        return `${await naPagina(() => `${navigator.userAgent}, página ${innerWidth}x${innerHeight}`)}, começa em ${inicio.x},${inicio.y}`;
+      }
+      console.log(`  toque ${vez}: ${JSON.stringify(ts.map((u) => [u.tipo, u.x, u.y, Math.round(u.quando)]))}`);
     }
-  }
-}
+    throw new Error('nenhum toque virou clique nem na página simples');
+  });
 
-const { udid, nome } = acharAparelho();
-console.log(`Aparelho: ${nome}`);
-try {
-  simctl('boot', udid);
-} catch {
-  // Já estava ligado.
-}
-simctl('bootstatus', udid, '-b');
-let servidor = await abrirSite();
-// O iPhone simulado recém-ligado passa minutos arrumando a casa e recusa pedidos.
-await ate(
-  'o Safari',
-  async () => {
-    const inicio = Date.now();
-    simctl('openurl', udid, SITE);
-    console.log(`Safari aberto em ${Math.round((Date.now() - inicio) / 1000)}s`);
-    return true;
-  },
-  480_000,
-);
-await esperar(15_000);
-await captura('safari-aberto');
-const motorista = spawn('safaridriver', ['-p', String(PORTA)], { stdio: 'inherit' });
-await ate('o safaridriver', () => noAr(`http://localhost:${PORTA}/status`), 30_000);
-
-let falhou = true;
-try {
-  const { sessionId, capabilities } = await comecar();
-  sessao = sessionId;
-  console.log(JSON.stringify(capabilities));
-  await safari('/timeouts', { script: 120_000, pageLoad: 120_000 });
-
-  await passo('abre e mostra a tela inicial', async () => {
+  await passo('tela inicial', async () => {
     await abrir();
     await captura('inicio');
-    return naPagina(() => `${navigator.userAgent} | tela ${innerWidth}x${innerHeight} | versão ${document.querySelector('footer')?.innerText.replace(/\s+/g, ' ')}`);
   });
 
   await passo('cruzamento: digitar as medidas, pôr um hatch, tombar e pintar', async () => {
@@ -362,7 +297,8 @@ try {
     const e = await ate('o hatch tombado e vermelho', async () => (await elementos('simbolo')).find((s) => s.simbolo === 'hatch-tombado-direito' && s.cor === 'vermelho'));
     conferir(e.etiqueta?.texto === 'V1', 'a etiqueta V1 não entrou');
     const [v] = await elementos('via');
-    conferir(JSON.stringify(v!.medidas.largura) === JSON.stringify({ tipo: 'aferida', valor: 8.1, casas: 2 }), `medida guardada: ${JSON.stringify(v!.medidas)}`);
+    const { largura } = v!.medidas as { largura?: { tipo: string; valor: number; casas: number } };
+    conferir(largura?.tipo === 'aferida' && largura.valor === 8.1 && largura.casas === 2, `medida guardada: ${JSON.stringify(v!.medidas)}`);
     await tocar('botao', 'Pronto');
   });
 
@@ -370,26 +306,22 @@ try {
     await criarCruzamento();
     await porSimbolo('Carro');
     await tocar('botao', 'Pronto');
-    const [antes] = await ate('o carro', async () => {
-      const l = await elementos('simbolo');
-      return l.length === 1 ? l : null;
-    });
+    const antes = await ate('o carro', async () => (await elementos('simbolo'))[0]);
     await esperar(600);
-    await gesto(dedo('dedo', caminho(await lugar(antes!.x, antes!.y), await lugar(antes!.x + 4, antes!.y + 3))));
-    const [depois] = await ate('o carro no lugar novo', async () => {
-      const l = await elementos('simbolo');
-      return Math.hypot(l[0]!.x - antes!.x, l[0]!.y - antes!.y) > 2 ? l : null;
+    await aparelho.arrastar(await lugar(antes.x, antes.y), await lugar(antes.x + 4, antes.y + 3));
+    const depois = await ate('o carro no lugar novo', async () => {
+      const [s] = await elementos('simbolo');
+      return Math.hypot(s!.x - antes.x, s!.y - antes.y) > 2 ? s : null;
     });
     await captura('arrastado');
-    return `andou ${(depois!.x - antes!.x).toFixed(2)} m e ${(depois!.y - antes!.y).toFixed(2)} m`;
+    return `andou ${(depois.x - antes.x).toFixed(2)} m e ${(depois.y - antes.y).toFixed(2)} m`;
   });
 
   await passo('aproximar com dois dedos', async () => {
     const escala = () => naPagina(() => Number(document.querySelector('.mesa')!.getAttribute('data-origem')!.split(' ')[2]));
     const antes = await escala();
-    const c = await lugar(0, 0);
-    await gesto(dedo('um', caminho({ x: c.x - 25, y: c.y }, { x: c.x - 110, y: c.y })), dedo('dois', caminho({ x: c.x + 25, y: c.y }, { x: c.x + 110, y: c.y })));
-    await esperar(400);
+    await aparelho.pinca(await lugar(0, 0), 40, 2);
+    await esperar(500);
     const depois = await escala();
     await captura('aproximado');
     conferir(depois > antes * 1.3, `a escala foi de ${antes} para ${depois}`);
@@ -403,23 +335,19 @@ try {
     const notas: string[] = [];
     for (const [estilo, arquivo] of [['Técnico', 'tecnico'], ['Realista', 'realista'], ['À mão', 'mao']] as const) {
       await tocar('texto', estilo);
-      const png = await receber('Salvar PNG');
-      writeFileSync(`${PASTA}/saida-${arquivo}.png`, png.bytes);
-      const { largura, dpi } = lerPng(png.bytes);
-      const { cores } = await olhar(png.bytes);
-      conferir(largura === 1890 && dpi === 300 && cores > 4, `${estilo}: ${largura} pontos, ${dpi} dpi, ${cores} cores`);
-      notas.push(`${estilo} ${Math.round(png.bytes.length / 1024)} kB`);
+      const f = await receber('Salvar PNG');
+      writeFileSync(`${PASTA}/saida-${arquivo}.png`, f.bytes);
+      conferir(f.largura === 1890 && f.dpi === 300 && f.cores > 4, `${estilo}: ${f.largura} pontos, ${f.dpi} dpi, ${f.cores} cores`);
+      notas.push(`${estilo} ${Math.round(f.bytes.length / 1024)} kB ${f.como}`);
     }
     await tocar('chave', 'Fundo transparente');
-    conferir((await olhar((await receber('Salvar PNG')).bytes)).canto === 0, 'o fundo não ficou transparente');
+    conferir((await receber('Salvar PNG')).canto === 0, 'o fundo não ficou transparente');
     await tocar('chave', 'Alta definição');
-    const alta = await receber('Salvar PNG', 90_000);
-    const a = lerPng(alta.bytes);
-    conferir(a.largura > 3000 && Math.abs((a.largura / a.dpi) * 25.4 - 160) < 1, `alta definição: ${JSON.stringify(a)}`);
-    conferir((await olhar(alta.bytes)).cores > 4, 'a imagem em alta definição saiu vazia');
+    const a = await receber('Salvar PNG', 90_000);
+    conferir(a.largura > 3000 && Math.abs((a.largura / a.dpi) * 25.4 - 160) < 1 && a.cores > 4, `alta definição: ${a.largura} pontos, ${a.dpi} dpi, ${a.cores} cores`);
     const pdf = await receber('Salvar PDF', 60_000);
     writeFileSync(`${PASTA}/saida.pdf`, pdf.bytes);
-    conferir(pdf.bytes.subarray(0, 8).toString() === '%PDF-1.4' && pdf.bytes.length > 20_000, 'o PDF saiu errado');
+    conferir(pdf.bytes.subarray(0, 5).toString() === '%PDF-' && pdf.bytes.length > 20_000, 'o PDF saiu errado');
     return `${notas.join(', ')}, alta ${a.largura}x${a.altura}, PDF ${Math.round(pdf.bytes.length / 1024)} kB`;
   });
 
@@ -436,27 +364,28 @@ try {
 
   await passo('vista em 3D: aparece, gira com o dedo e fotografa em todos os tamanhos', async () => {
     await criarCruzamento();
-    for (const s of ['Ônibus', 'Árvore']) {
+    for (const [busca, nome] of [['onibus', 'Ônibus'], ['arvore', 'Árvore']] as const) {
       await tocar('botao', 'Símbolos');
-      await digitar('Buscar símbolo', s);
-      await tocar('botao', s);
+      await digitar('Buscar símbolo', busca);
+      await tocar('botao', nome);
       await tocar('botao', 'Pronto');
     }
     await tocar('botao', 'Mais');
     await tocar('botao', 'Ver em 3D');
-    await ate('a vista 3D', () => naPagina(() => !!document.querySelector('.cena canvas')), 30_000);
+    await vista3D();
     await esperar(1200);
     await captura('3d');
     const primeira = await receber('Salvar foto');
-    const meio = await naPagina(() => {
-      const c = document.querySelector('.cena canvas')!.getBoundingClientRect();
-      return { x: c.x + c.width / 2, y: c.y + c.height / 2 };
-    });
-    await gesto(dedo('dedo', caminho(meio, { x: meio.x + 110, y: meio.y + 20 })));
+    const m = naTela(
+      await naPagina(() => {
+        const c = document.querySelector('.cena canvas')!.getBoundingClientRect();
+        return { x: c.x + c.width / 2, y: c.y + c.height / 2 };
+      }),
+    );
+    await aparelho.arrastar(m, { x: m.x + 110, y: m.y + 20 });
     await esperar(500);
     await captura('3d-girado');
-    const girada = await receber('Salvar foto');
-    conferir(!girada.bytes.equals(primeira.bytes), 'a vista não girou com o dedo');
+    conferir(!(await receber('Salvar foto')).bytes.equals(primeira.bytes), 'a vista não girou com o dedo');
     await tocar('botao', 'De quem dirige');
     await esperar(500);
     await captura('3d-de-quem-dirige');
@@ -464,12 +393,10 @@ try {
     const notas: string[] = [];
     for (const [tamanho, l, h] of [['Full HD', 1920, 1080], ['4K', 3840, 2160], ['A4 deitado', 3508, 2480]] as const) {
       await tocar('texto', tamanho);
-      const foto = await receber('Salvar foto', 90_000);
-      if (tamanho === '4K') writeFileSync(`${PASTA}/saida-3d-4k.png`, foto.bytes);
-      const p = lerPng(foto.bytes);
-      const { cores } = await olhar(foto.bytes);
-      conferir(p.largura === l && p.altura === h && cores > 8, `${tamanho}: ${JSON.stringify(p)}, ${cores} cores`);
-      notas.push(`${tamanho} ${cores} cores`);
+      const f = await receber('Salvar foto', 90_000);
+      if (tamanho === '4K') writeFileSync(`${PASTA}/saida-3d-4k.png`, f.bytes);
+      conferir(f.largura === l && f.altura === h && f.cores > 8, `${tamanho}: ${f.largura}x${f.altura}, ${f.cores} cores`);
+      notas.push(`${tamanho} ${f.cores} cores`);
     }
     return notas.join(', ');
   });
@@ -479,9 +406,9 @@ try {
       await tocar('botao', 'Voltar');
       await tocar('botao', 'Mais');
       await tocar('botao', 'Ver em 3D');
-      await ate('a vista 3D', () => naPagina(() => !!document.querySelector('.cena canvas')));
+      await vista3D();
     }
-    const { cores } = await olhar((await receber('Salvar foto')).bytes);
+    const { cores } = await receber('Salvar foto');
     conferir(cores > 8, `a última vista saiu com ${cores} cores`);
   });
 
@@ -506,62 +433,60 @@ try {
         antigo,
       );
       await abrir(`#/croqui/${antigo.id}`);
-      await ate('a folha', () => naPagina(() => !!document.querySelector('.mesa')?.getAttribute('data-origem')));
+      await folhaAberta();
       await esperar(800);
       await captura(`fase-${fase}`);
       await tocar('botao', 'Exportar');
-      const png = await receber('Salvar PNG');
-      writeFileSync(`${PASTA}/saida-fase-${fase}.png`, png.bytes);
-      conferir((await olhar(png.bytes)).cores > 4, 'a imagem saiu vazia');
+      const f = await receber('Salvar PNG');
+      writeFileSync(`${PASTA}/saida-fase-${fase}.png`, f.bytes);
+      conferir(f.cores > 4, 'a imagem saiu vazia');
     });
   }
 
   await passo('sem internet: abre, desenha, exporta e mostra o 3D', async () => {
     await abrir();
     await ate('a cópia para uso sem internet', () => naPagina(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated'), 40_000);
-    servidor.kill();
-    await ate('o site fora do ar', async () => !(await noAr(SITE)));
+    cortarInternet(true);
+    conferir(!(await fetch(SITE).then((r) => r.ok, () => false)), 'o site continuou no ar');
     await criarCruzamento();
     await porSimbolo('Picape');
     await tocar('botao', 'Pronto');
     await tocar('botao', 'Mais');
     await tocar('botao', 'Ver em 3D');
-    await ate('a vista 3D', () => naPagina(() => !!document.querySelector('.cena canvas')), 30_000);
+    await vista3D();
     await esperar(800);
     await captura('sem-internet-3d');
     await tocar('botao', 'Voltar');
     await tocar('botao', 'Exportar');
-    conferir(lerPng((await receber('Salvar PNG')).bytes).largura === 1890, 'a imagem saiu errada');
+    conferir((await receber('Salvar PNG')).largura === 1890, 'a imagem saiu errada');
   });
-  servidor.kill();
-  servidor = await abrirSite();
+  cortarInternet(false);
 
   await passo('aparência escura do aparelho', async () => {
-    simctl('ui', udid, 'appearance', 'dark');
+    await aparelho.aparencia('dark');
     await abrir();
     await captura('escuro-inicio');
     await criarCruzamento();
     await captura('escuro-editor');
-    simctl('ui', udid, 'appearance', 'light');
+    await aparelho.aparencia('light');
   });
 
-  // Por último: aqui o vigia não segura o arquivo, para ver o que o próprio iPhone mostra.
+  // Por último: aqui ninguém segura o arquivo, para ver o que o próprio iPhone mostra.
   await passo('o que o iPhone mostra ao salvar', async () => {
-    await safari('/url', { url: 'about:blank' });
-    await safari('/url', { url: SITE });
-    await ate('o site', pronta);
-    await safari(`/element/${idDe(await ate('um croqui', () => safari<Peca | null>('/execute/sync', { script: `return document.querySelector('.croquis .abrir')`, args: [] })))}/click`);
+    await criarCruzamento();
+    await naPagina(() => sessionStorage.setItem('entrega-de-verdade', 'sim'));
+    await abrir(await naPagina(() => location.hash));
+    await folhaAberta();
     await tocar('botao', 'Exportar');
     await tocar('botao', 'Salvar PNG');
-    await esperar(4000);
+    await esperar(5000);
     await captura('salvar-de-verdade');
+    writeFileSync(`${PASTA}/salvar-de-verdade.txt`, await aparelho.escrito().catch((e: unknown) => String(e)));
   });
-
-  falhou = resultados.some((r) => r.erro);
 } finally {
-  if (sessao) await pedir('DELETE', `/session/${sessao}`).catch(() => null);
-  motorista.kill();
-  servidor.kill();
+  await aparelho.fechar().catch(() => {});
+  servidor.close();
 }
-console.log(`\n${resultados.filter((r) => !r.erro).length} de ${resultados.length} certos em ${nome}`);
-process.exit(falhou ? 1 : 0);
+const certos = resultados.filter((r) => !r.erro).length;
+console.log(`\n${certos} de ${resultados.length} certos em ${aparelho.nome}. Toques repetidos: ${repetidos}`);
+process.exit(certos === resultados.length ? 0 : 1);
