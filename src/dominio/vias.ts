@@ -2,7 +2,7 @@
 // largura digitada refaz esquinas, calçadas e faixas. Tudo em metros.
 import { z } from 'zod';
 import { caixaDosPontos, cantosGirados, dentroDoPoligono, distancia, girar, grausDe, meio, type Ponto, projetar, soma, sub, vezes } from './geometria.ts';
-import { type Medida, type MedidaDaVia, MEDIDAS_DE_VIA, type Via } from './tipos.ts';
+import { DIVISORIAS, type Medida, type MedidaDaVia, MEDIDAS_DE_VIA, PAVIMENTOS, type Via } from './tipos.ts';
 
 export type EstiloDaFaixa = 'divisoria' | 'faixa' | 'bordo';
 export interface FaixaPintada {
@@ -107,8 +107,18 @@ function separadores(v: Via, maoUnica = false, largura = v.largura): Separador[]
 const VAO_DA_DUPLA = 0.3;
 
 function pintar(s: Separador, linha: (d: number) => Ponto[]): FaixaPintada[] {
-  const uma = (d: number): FaixaPintada => ({ pontos: linha(d), estilo: s.estilo, tracejada: s.tipo === 'tracejada' });
-  return s.tipo === 'dupla' ? [uma(s.d - VAO_DA_DUPLA / 2), uma(s.d + VAO_DA_DUPLA / 2)] : [uma(s.d)];
+  const uma = (d: number, tracejada: boolean): FaixaPintada => ({ pontos: linha(d), estilo: s.estilo, tracejada });
+  const duas = (cima: boolean, baixo: boolean) => [uma(s.d - VAO_DA_DUPLA / 2, cima), uma(s.d + VAO_DA_DUPLA / 2, baixo)];
+  switch (s.tipo) {
+    case 'dupla':
+      return duas(false, false);
+    case 'continua-tracejada':
+      return duas(false, true);
+    case 'tracejada-continua':
+      return duas(true, false);
+    default:
+      return [uma(s.d, s.tipo === 'tracejada')];
+  }
 }
 
 // ---------------------------------------------------------------- cruzamento, T e rotatória
@@ -128,7 +138,7 @@ export function bracosDaVia(v: Via): Braco[] {
     curva: [180, 0],
     cruzamento: [180, 0, v.angulo + 180, v.angulo],
     t: [180, 0, v.angulo],
-    rotatoria: v.bracos.length === 3 ? [180, 0, 90] : [180, 0, 270, 90],
+    rotatoria: [[], [180], [180, 0], [180, 0, 90], [180, 0, 270, 90]][v.bracos.length]!,
   }[v.forma];
   return angulos
     .map((angulo, indice) => ({
@@ -191,9 +201,29 @@ function esquinaEntre(a: Braco, b: Braco, extra: number, raio: number, circulo: 
 }
 
 /** Metade da pista circular, por fora. Nunca menor que a via que chega nela. */
-export const raioDeFora = (v: Via): number => Math.max(v.ilha / 2 + v.anel, larguraDaPista(v) / 2 + 0.1);
+export const raioDeFora = (v: Via): number => (v.bracos.length === 0 ? v.ilha / 2 + v.anel : Math.max(v.ilha / 2 + v.anel, larguraDaPista(v) / 2 + 0.1));
+
+/** Rotatória sem nenhuma via ligada: só a ilha e a pista em volta. */
+function desenharAnel(v: Via): DesenhoDaVia {
+  const volta = (raio: number) => arco({ x: 0, y: 0 }, raio, 0, 360);
+  const fora = v.ilha / 2 + v.anel;
+  const margem = margemDe(v);
+  const bordas = [volta(fora), volta(v.ilha / 2)];
+  const limites = margem > 0 ? [volta(fora + margem)] : [];
+  return {
+    contorno: (limites[0] ?? bordas[0]!).slice(0, -1),
+    pista: bordas[0]!.slice(0, -1),
+    ilhas: [bordas[1]!.slice(0, -1)],
+    bordas,
+    limites,
+    faixas: v.beira === 'acostamento' ? [{ pontos: bordas[0]!, estilo: 'bordo', tracejada: false }] : [],
+    eixos: [{ pontos: volta(v.ilha / 2 + v.anel / 2), largura: v.anel }],
+    nos: [{ chave: 'eixo', ponto: { x: 0, y: 0 } }],
+  };
+}
 
 function desenharEncontro(v: Via): DesenhoDaVia {
+  if (v.bracos.length === 0) return desenharAnel(v);
   const bracos = bracosDaVia(v);
   const margem = margemDe(v);
   const circulo = v.forma === 'rotatoria' ? raioDeFora(v) : null;
@@ -290,6 +320,19 @@ export function pontasDosBracos(v: Via): { indice: number; ponto: Ponto; direcao
   }
   return bracosDaVia(v).map((b) => ({ indice: b.indice, ponto: daVia(v, vezes(versor(b.angulo), b.comprimento)), direcao: versor(b.angulo + v.giro) }));
 }
+
+/** Comprimento de um braço que a rotatória ganha, contado do centro. */
+const sobraDoBraco = (v: Via): number => Math.ceil(raioDeFora(v) + v.esquina + Math.max(6, v.largura));
+
+/** Quantas vias chegam na rotatória. As que já existiam ficam como estavam. */
+export function comSaidas(v: Via, saidas: number): Via {
+  const bracos = Array.from({ length: saidas }, (_, i) => v.bracos[i] ?? v.bracos[0] ?? sobraDoBraco(v));
+  const { largura, ...outras } = v.medidas;
+  return { ...v, bracos, medidas: saidas === 0 ? outras : { ...outras, ...(largura ? { largura } : {}) } };
+}
+
+/** Limites do ângulo em cada forma: no cruzamento, ângulo raso demais juntaria as duas vias numa só. */
+export const limitesDoAngulo = (v: Pick<Via, 'forma'>): readonly [number, number] => (v.forma === 'curva' ? [10, 180] : [15, 165]);
 
 const MENOR_BRACO = 0.5;
 
@@ -414,11 +457,11 @@ export function nomeDaMedida(v: Pick<Via, 'canteiro' | 'beira'>, campo: MedidaDa
 }
 
 /** Medidas que definem o desenho desta via. Todas precisam ser digitadas para o croqui ter escala. */
-export function medidasQueDefinem(v: Pick<Via, 'forma' | 'canteiro' | 'beira'>): MedidaDaVia[] {
+export function medidasQueDefinem(v: Pick<Via, 'forma' | 'canteiro' | 'beira' | 'bracos'>): MedidaDaVia[] {
   return MEDIDAS_DE_VIA.filter((campo) => {
     switch (campo) {
       case 'largura':
-        return true;
+        return v.bracos.length > 0;
       case 'transversal':
         return v.forma === 'cruzamento' || v.forma === 't';
       case 'canteiro':
@@ -438,6 +481,11 @@ export function lugaresDasMedidas(v: Via): LugarDaMedida[] {
   const trecho = podeTerCanteiro(v);
   const pontas = pontasDosBracos(v);
   const naPonta = (indice: number) => {
+    // Rotatória sem braço, ou com um só: a medida da calçada sai do lado direito da volta.
+    if (!pontas.some((p) => p.indice === indice)) {
+      const u = versor(v.giro);
+      return { fora: { x: -u.y, y: u.x }, em: (d: number) => soma(v, vezes(u, raioDeFora(v) - larguraDaPista(v) / 2 + d)) };
+    }
     const { ponto, direcao } = pontas.find((p) => p.indice === indice)!;
     const comprimento = trecho ? 0 : Math.max(0, alcanceDoBraco(v, indice) - v.bracos[indice]!);
     const lado = { x: -direcao.y, y: direcao.x };
@@ -493,7 +541,7 @@ export const esquemaViaPronta = z.object({
   nome: z.string(),
   titulo: z.string(),
   forma: z.enum(['reta', 'curva', 'cruzamento', 't', 'rotatoria']),
-  bracos: z.array(z.number().positive()).min(2).max(4),
+  bracos: z.array(z.number().positive()).max(4),
   largura: z.number().positive(),
   transversal: z.number().positive().default(7),
   canteiro: z.number().nonnegative().default(0),
@@ -502,11 +550,12 @@ export const esquemaViaPronta = z.object({
   anel: z.number().positive().default(6),
   beira: z.enum(['nenhuma', 'calcada', 'acostamento']).default('nenhuma'),
   margem: z.number().positive().default(2),
-  angulo: z.number().min(15).max(165).default(90),
+  angulo: z.number().min(10).max(180).default(90),
   esquina: z.number().nonnegative().default(4),
   faixas: z.number().int().min(1).max(6).default(2),
   maoUnica: z.boolean().default(false),
-  divisoria: z.enum(['nenhuma', 'tracejada', 'continua', 'dupla']).default('tracejada'),
+  divisoria: z.enum(DIVISORIAS).default('tracejada'),
+  pavimento: z.enum(PAVIMENTOS).default('asfalto'),
   /** Categoria de símbolos que abre primeiro. */
   categoria: z.string().optional(),
 });

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 440" fill="#fff" stroke="#15181b" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <path data-pintura="sim" d="M12 136L3 132Q0 142 4 151L12 152Z"/>
+  <g transform="translate(200 0) scale(-1 1)">
+    <path data-pintura="sim" d="M12 136L3 132Q0 142 4 151L12 152Z"/>
+  </g>
+  <path data-pintura="sim" d="M36.0 6Q100 -2 164.0 6Q185.7 10 187.8 40L190.0 132L188.9 316.8L186.7 406Q183.5 432 161.8 435Q100 440 38.2 435Q16.5 432 13.3 406L11.1 316.8L10.0 132L12.2 40Q14.3 10 36.0 6Z"/>
+  <path fill="#e6e7e6" stroke-width="1.6" d="M27 136Q100 108 173 136L159 180Q100 167 41 180Z"/>
+  <path fill="#e6e7e6" stroke-width="1.6" d="M38 398Q100 411 162 398L172 418Q100 435 28 418Z"/>
+  <path fill="#e6e7e6" stroke-width="1.6" d="M20 146L35 184L33 240L18 240Z"/>
+  <path fill="#e6e7e6" stroke-width="1.6" d="M18 246L33 246L33 306L18 306L18 306Z"/>
+  <path fill="#e6e7e6" stroke-width="1.6" d="M18 312L33 312L33 372L22 390L18 372Z"/>
+  <path fill="none" stroke-width="1.6" d="M40 126Q36 70 46 22"/>
+  <g transform="translate(200 0) scale(-1 1)">
+    <path fill="#e6e7e6" stroke-width="1.6" d="M20 146L35 184L33 240L18 240Z"/>
+    <path fill="#e6e7e6" stroke-width="1.6" d="M18 246L33 246L33 306L18 306L18 306Z"/>
+    <path fill="#e6e7e6" stroke-width="1.6" d="M18 312L33 312L33 372L22 390L18 372Z"/>
+    <path fill="none" stroke-width="1.6" d="M40 126Q36 70 46 22"/>
+  </g>
+  <path stroke-width="1.6" data-real="#eef4f7" d="M16.129 42Q18.2796 17 38.7097 11L45.1613 21Q29.0323 27 23.6559 47Z"/>
+  <path fill="#e6e7e6" stroke-width="1.6" data-real="#b3261e" d="M17.2043 402Q19.3548 423 38.7097 430L44.086 420Q30.1075 415 24.7312 398Z"/>
+  <g transform="translate(200 0) scale(-1 1)">
+    <path stroke-width="1.6" data-real="#eef4f7" d="M16.129 42Q18.2796 17 38.7097 11L45.1613 21Q29.0323 27 23.6559 47Z"/>
+    <path fill="#e6e7e6" stroke-width="1.6" data-real="#b3261e" d="M17.2043 402Q19.3548 423 38.7097 430L44.086 420Q30.1075 415 24.7312 398Z"/>
+  </g>
+  <rect stroke-width="1.6" data-real="#5a6167" x="53" y="214" width="94" height="17" rx="4"/>
+  <rect fill="#33383d" stroke-width="1.6" data-real="#c62828" x="56" y="217" width="33.84" height="11" rx="2"/>
+  <rect fill="#e6e7e6" stroke-width="1.6" data-real="#1f5fbf" x="110.16" y="217" width="33.84" height="11" rx="2"/>
+  <path fill="none" stroke-width="1.6" d="M58 292H142M58 306H142"/>
+  <circle fill="#33383d" stroke-width="1.6" cx="142" cy="356" r="3"/>
+</svg>

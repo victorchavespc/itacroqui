@@ -2,7 +2,7 @@
 import { acharSimbolo } from '../biblioteca/biblioteca.ts';
 import { cantosDoObjeto } from '../dominio/caixas.ts';
 import { cantosGirados, distancia, girar, grausDe, normalizarGraus, type Ponto, soma, sub, vezes } from '../dominio/geometria.ts';
-import { type Ambiente, centroDoMarcador, MARCADOR_MM, medidasDoTexto, NORTE_MM, tamanhoDesenhado } from '../dominio/papel.ts';
+import { type Ambiente, centroDaEtiqueta, centroDoMarcador, MARCADOR_MM, medidasDoTexto, NORTE_MM, tamanhoDesenhado } from '../dominio/papel.ts';
 import { paraFora, pontoNaParede } from '../dominio/paredes.ts';
 import { type Croqui, type Elemento, type Parede, podeMexer } from '../dominio/tipos.ts';
 import { larguraDaPista, pontasDosBracos, raioDeFora } from '../dominio/vias.ts';
@@ -75,6 +75,8 @@ export function alcasDe(croqui: Croqui, e: Elemento, amb: Ambiente, px: number, 
         for (const canto of menor > 60 ? ([0, 1, 2, 3] as const) : ([2] as const)) alcas.push({ tipo: 'tamanho', canto, ponto: cantos[canto]! });
       }
       if (e.tipo === 'vestigio') alcas.push({ tipo: 'numero', ponto: centroDoMarcador(e, amb.mm) });
+      // No meio do objeto, puxar a etiqueta seria puxar o objeto: ela só tem alça quando está ao lado.
+      if (e.tipo === 'simbolo' && e.etiqueta && (e.etiqueta.dx || e.etiqueta.dy)) alcas.push({ tipo: 'numero', ponto: centroDaEtiqueta(e, e.etiqueta, amb.mm) });
       return alcas;
     }
   }

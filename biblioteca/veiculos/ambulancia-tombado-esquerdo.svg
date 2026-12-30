@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 262 560" fill="#fff" stroke="#15181b" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="translate(0 560) rotate(-90)">
+    <g transform="translate(560 0) scale(-1 1)">
+      <path data-pintura="sim" d="M8 206L7 160Q8 146 22 140L74 124L122 48Q132 32 156 28L170 20H528Q550 20 552 42V204Q551 216 542 217H18Q9 216 8 206Z"/>
+      <path fill="#e6e7e6" stroke-width="1.9" d="M90 122L130 58Q138 47 158 46H176V120Z"/>
+      <rect fill="#e6e7e6" stroke-width="1.9" x="330" y="48" width="88" height="52" rx="6"/>
+      <path fill="none" stroke-width="1.9" d="M186 44H290V206H186ZM430 44V206M196 126H210"/>
+      <path fill="none" stroke-width="1.9" d="M20 150L74 134H540"/>
+      <path fill="none" stroke-width="3.04" d="M10 168H552"/>
+      <path fill="#e6e7e6" stroke-width="1.9" data-real="#b3261e" d="M224 88H242V70H258V88H276V104H258V122H242V104H224Z"/>
+      <path stroke-width="1.9" data-real="#eef4f7" d="M10 158Q16 148 42 142L38 164L9 170Z"/>
+      <rect fill="#e6e7e6" stroke-width="1.9" data-real="#b3261e" x="540" y="150" width="12" height="36" rx="2"/>
+      <path stroke-width="1.9" data-pintura="sim" d="M82 122Q80 104 94 104Q106 106 106 122Z"/>
+      <rect stroke-width="1.9" data-real="#5a6167" x="170" y="5" width="96" height="15" rx="4"/>
+      <rect fill="#33383d" stroke-width="1.9" data-real="#c62828" x="176" y="7" width="38" height="11" rx="2"/>
+      <path fill="#33383d" d="M52 218A46 46 0 0 1 144 218Z"/>
+      <path fill="#33383d" d="M400 218A46 46 0 0 1 492 218Z"/>
+      <circle fill="#33383d" cx="98" cy="220" r="38"/>
+      <circle stroke-width="1.6" data-real="#c4c9cc" cx="98" cy="220" r="25"/>
+      <path fill="none" stroke-width="1.6" d="M98.0 215.5L98.0 197.0"/>
+      <path fill="none" stroke-width="1.6" d="M102.3 218.6L119.9 212.9"/>
+      <path fill="none" stroke-width="1.6" d="M100.6 223.6L111.5 238.6"/>
+      <path fill="none" stroke-width="1.6" d="M95.4 223.6L84.5 238.6"/>
+      <path fill="none" stroke-width="1.6" d="M93.7 218.6L76.1 212.9"/>
+      <circle stroke-width="1.6" data-real="#8d9498" cx="98" cy="220" r="4.5"/>
+      <circle fill="#33383d" cx="446" cy="220" r="38"/>
+      <circle stroke-width="1.6" data-real="#c4c9cc" cx="446" cy="220" r="25"/>
+      <path fill="none" stroke-width="1.6" d="M446.0 215.5L446.0 197.0"/>
+      <path fill="none" stroke-width="1.6" d="M450.3 218.6L467.9 212.9"/>
+      <path fill="none" stroke-width="1.6" d="M448.6 223.6L459.5 238.6"/>
+      <path fill="none" stroke-width="1.6" d="M443.4 223.6L432.5 238.6"/>
+      <path fill="none" stroke-width="1.6" d="M441.7 218.6L424.1 212.9"/>
+      <circle stroke-width="1.6" data-real="#8d9498" cx="446" cy="220" r="4.5"/>
+    </g>
+  </g>
+</svg>

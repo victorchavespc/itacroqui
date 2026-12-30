@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 560" fill="#fff" stroke="#15181b" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+  <path data-pintura="sim" d="M40 8Q110 -2 180 8Q203 12 207 52L209 140V520Q208 548 196 552Q110 558 24 552Q12 548 11 520V140L13 52Q17 12 40 8Z"/>
+  <rect fill="#e6e7e6" stroke-width="1.9" data-real="#5c6268" x="27" y="26" width="166" height="508" rx="12"/>
+  <rect fill="#33383d" stroke-width="1.9" x="41" y="91.92" width="138" height="12.16"/>
+  <rect fill="#33383d" stroke-width="1.9" x="41" y="439.92" width="138" height="12.16"/>
+  <rect stroke-width="1.9" data-real="#80878c" x="59.4" y="34" width="101.2" height="92" rx="8"/>
+  <path stroke-width="1.9" data-real="#80878c" d="M106 132H114V432H106Z"/>
+  <path fill="none" stroke-width="3.04" d="M74.8 134V466Q74.8 490 61.6 492V546"/>
+  <rect stroke-width="1.9" data-real="#80878c" x="123.2" y="358" width="44" height="56" rx="8"/>
+  <rect stroke-width="1.9" data-real="#80878c" x="44" y="482" width="48.4" height="50" rx="6"/>
+  <rect fill="#33383d" x="15" y="60" width="26" height="76" rx="6"/>
+  <rect fill="#33383d" x="179" y="60" width="26" height="76" rx="6"/>
+  <rect fill="#33383d" x="15" y="408" width="26" height="76" rx="6"/>
+  <rect fill="#33383d" x="179" y="408" width="26" height="76" rx="6"/>
+</svg>

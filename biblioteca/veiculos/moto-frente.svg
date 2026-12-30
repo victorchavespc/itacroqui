@@ -4,7 +4,7 @@
   <g transform="translate(76 0) scale(-1 1)">
     <path d="M24 30L28 88H32L30 30Z"/>
   </g>
-  <path d="M27 54Q38 46 49 54L47 64H29Z"/>
+  <path data-pintura="sim" d="M27 54Q38 46 49 54L47 64H29Z"/>
   <path d="M3 24L24 18H52L73 24L72 29L52 24H24L4 29Z"/>
   <path stroke-width="1.1" d="M16 20L12 9M4 8Q4 3 11 3Q18 4 18 8Q17 12 11 12Q4 12 4 8Z"/>
   <g transform="translate(76 0) scale(-1 1)">

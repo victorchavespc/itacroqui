@@ -2,12 +2,15 @@
 // desligados: são eles que dizem o que vale e o que não vale como medida.
 import { referenciasEmOrdem } from '../dominio/amarracao.ts';
 import { type BarraDeEscala, barraDeEscala, LARGURA_MM } from '../dominio/escala.ts';
+import { descricaoDaEtiqueta, etiquetados } from '../dominio/etiquetas.ts';
+import { ladoDesenhado } from '../dominio/grade.ts';
+import { escreverCurto } from '../dominio/numeros.ts';
 import { notasDasMedidas, temEscala } from '../dominio/medidas.ts';
-import { type Ambiente, tamanhoDesenhado, TRACO_FINO_MM } from '../dominio/papel.ts';
+import { type Ambiente, larguraDaEtiqueta, tamanhoDesenhado, TRACO_FINO_MM } from '../dominio/papel.ts';
 import { type Croqui, doTipo, visivel } from '../dominio/tipos.ts';
 import { emOrdem } from '../dominio/vestigios.ts';
 import { TINTA } from './cores.ts';
-import { desenharLetra, desenharNumero } from './elementos.ts';
+import { desenharLetra, desenharNumero, escreverEtiqueta } from './elementos.ts';
 import { type Pincel, POR_MM } from './pincel.ts';
 
 export const AVISO_SEM_ESCALA = 'Croqui ilustrativo, sem escala';
@@ -26,11 +29,14 @@ interface Pedaco {
 type LinhaDeTexto = Pedaco[];
 
 export interface ItemDaLegenda {
-  /** Número do vestígio ou letra do ponto fixo. */
+  /** Número do vestígio, etiqueta do objeto ou letra do ponto fixo. */
   sinal: number | string;
+  etiqueta?: boolean;
   linhas: string[];
   x: number;
   y: number;
+  /** Do meio do sinal até o começo do texto. */
+  recuo: number;
 }
 
 /** Tudo em milímetros, a partir do fim do desenho. */
@@ -115,18 +121,21 @@ function notaDosVestigios(croqui: Croqui, amb: Ambiente): string | null {
     : `Vestígios ${lista.format(numeros)}: símbolos ampliados, fora de escala`;
 }
 
-/** Vestígios pelo número e, depois deles, os pontos fixos de que as distâncias partem. */
-function gruposDaLegenda(croqui: Croqui): { sinal: number | string; descricao: string }[][] {
+/** Vestígios pelo número, objetos pela etiqueta e, por fim, os pontos fixos de que as distâncias partem. */
+function gruposDaLegenda(croqui: Croqui, amb: Ambiente): { sinal: number | string; descricao: string; etiqueta?: boolean }[][] {
   const pontos = croqui.camadas.medidas.visivel ? referenciasEmOrdem(croqui.elementos) : [];
   return [
     emOrdem(croqui.elementos).filter((v) => visivel(croqui, v)).map((v) => ({ sinal: v.numero, descricao: v.descricao })),
+    etiquetados(croqui).map((e) => ({ sinal: e.etiqueta.texto, descricao: descricaoDaEtiqueta(e, amb), etiqueta: true })),
     pontos.map((r) => ({ sinal: r.letra, descricao: r.descricao })),
   ];
 }
 
 export function montarRodape(croqui: Croqui, amb: Ambiente): Rodape {
   const comEscala = temEscala(croqui);
-  const notas = [...notasDasMedidas(croqui), ...notasDosAmpliados(croqui, amb)];
+  // O lado do quadrado é uma medida do desenho: sem escala, ele não quer dizer nada.
+  const grade = comEscala && croqui.saida.grade ? [`Quadriculado de ${escreverCurto(ladoDesenhado(croqui))}\u00a0m`] : [];
+  const notas = [...notasDasMedidas(croqui), ...grade, ...notasDosAmpliados(croqui, amb)];
 
   let y = 0;
   const barra = comEscala ? { ...barraDeEscala(croqui.folha), x: ESQUERDA + 1, y } : null;
@@ -144,26 +153,28 @@ export function montarRodape(croqui: Croqui, amb: Ambiente): Rodape {
   // Legenda em duas colunas, na ordem de leitura. Descrição longa ocupa a linha inteira.
   const legenda: ItemDaLegenda[] = [];
   let separador: number | null = null;
-  const grupos = croqui.saida.legenda ? gruposDaLegenda(croqui) : [];
+  const grupos = croqui.saida.legenda ? gruposDaLegenda(croqui, amb) : [];
   const itens = grupos.flat();
   if (itens.length > 0) {
     y += 3.6;
     separador = y;
     y += 5;
     const coluna = (DIREITA - ESQUERDA) / 2;
-    const recuo = RAIO + 3;
+    // Etiqueta comprida, como "CAM2", empurra os textos do grupo todo, para eles continuarem alinhados.
+    const meia = Math.max(RAIO, ...itens.map((v) => (v.etiqueta ? larguraDaEtiqueta(String(v.sinal), amb) / 2 : 0)));
+    const recuo = meia + 3;
     const medir = (t: string) => amb.medirTexto(t, TEXTO, 500);
-    const curtas = itens.every((v) => medir(v.descricao) <= coluna - recuo - RAIO - 2);
+    const curtas = itens.every((v) => medir(v.descricao) <= coluna - recuo - meia - 2);
     const porLinha = curtas && itens.length > 1 ? 2 : 1;
     // Cada grupo começa numa linha nova.
     const fileiras = grupos.flatMap((g) => g.flatMap((_, i) => (i % porLinha === 0 ? [g.slice(i, i + porLinha)] : [])));
     for (const fileira of fileiras) {
       let maior = 1;
       fileira.forEach((v, c) => {
-        const x = ESQUERDA + RAIO + c * coluna;
+        const x = ESQUERDA + meia + c * coluna;
         const linhas = quebrar(v.descricao, DIREITA - x - recuo, medir);
         maior = Math.max(maior, linhas.length);
-        legenda.push({ sinal: v.sinal, linhas, x, y });
+        legenda.push({ sinal: v.sinal, linhas, x, y, recuo, ...(v.etiqueta ? { etiqueta: true } : {}) });
       });
       y += 7.4 + (maior - 1) * 4.8;
     }
@@ -204,8 +215,9 @@ export function desenharRodape(pincel: Pincel, r: Rodape): void {
   }
   for (const item of r.legenda) {
     if (typeof item.sinal === 'number') desenharNumero(pincel, item.sinal, item.x * u, item.y * u, RAIO);
+    else if (item.etiqueta) escreverEtiqueta(pincel, item.sinal, item.x * u, item.y * u);
     else desenharLetra(pincel, item.sinal, item.x * u, item.y * u);
-    item.linhas.forEach((t, i) => pincel.texto(t, (item.x + RAIO + 3) * u, (item.y + 1.35 + i * 4.8) * u, { tamanhoMm: TEXTO }));
+    item.linhas.forEach((t, i) => pincel.texto(t, (item.x + item.recuo) * u, (item.y + 1.35 + i * 4.8) * u, { tamanhoMm: TEXTO }));
   }
   r.titulo?.linhas.forEach((linha, i) => {
     const espaco = amb.medirTexto(' ', TITULO, 500);

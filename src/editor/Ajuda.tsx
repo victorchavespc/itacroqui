@@ -21,6 +21,12 @@ export function textoDaAjuda(e: EstadoDoEditor): string {
       return inicio ? `${toque} no segundo ponto da imagem.` : `${toque} no primeiro ponto da imagem, bem em cima dele.`;
     case 'linha':
     case 'seta':
+    case 'seta-curva':
+    case 'muro':
+    case 'cerca':
+    case 'defensa':
+    case 'pneu':
+    case 'sulco':
       return inicio ? `${toque} onde termina.` : `${toque} onde começa, ou arraste de um ponto ao outro.`;
     case 'retangulo':
     case 'elipse':
@@ -58,7 +64,7 @@ export function textoDaAjuda(e: EstadoDoEditor): string {
     case 'cota':
       return x.medida.tipo === 'calculada' ? `${formulario} para digitar a medida. Arraste para afastar a linha.` : 'Arraste para afastar a linha, ou puxe as pontas.';
     case 'linha':
-      return x.livre ? 'Arraste para mover.' : 'Arraste para mover, ou puxe as pontas.';
+      return x.livre ? 'Arraste para mover.' : `Arraste para mover, ou puxe os pontos. ${formulario} para fazer curva.`;
     case 'norte':
       return 'Puxe a bolinha para apontar o norte.';
     default:

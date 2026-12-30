@@ -290,6 +290,25 @@ export function Escolha<T extends string>({
   );
 }
 
+/** Uma escolha entre opções de nome comprido, que não caberiam lado a lado. */
+export function CampoLista<T extends string>({ rotulo, opcoes, valor, aoMudar }: { rotulo: string; opcoes: readonly (readonly [T, string])[]; valor: T; aoMudar: (valor: T) => void }) {
+  const id = useId();
+  return (
+    <div className="campo">
+      <label htmlFor={id}>{rotulo}</label>
+      <div className="entrada">
+        <select id={id} value={valor} onChange={(e) => aoMudar(e.target.value as T)}>
+          {opcoes.map(([op, nome]) => (
+            <option key={op} value={op}>
+              {nome}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
+}
+
 /** Medida digitada antes de o croqui existir: vale o que está escrito, sem confirmar. */
 export function CampoDeMedidaNova({ rotulo, texto, aoMudar, exemplo, erro }: { rotulo: string; texto: string; aoMudar: (texto: string) => void; exemplo: string; erro: string | null }) {
   return (

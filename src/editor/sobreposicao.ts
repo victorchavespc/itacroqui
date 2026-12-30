@@ -3,9 +3,10 @@
 import { ambienteDe } from '../desenho/ambiente.ts';
 import { contornoDoElemento } from '../desenho/elementos.ts';
 import { desenharFolha } from '../desenho/folha.ts';
-import { lugaresParaEscolher } from './acoes.ts';
+import { criarDesenho, lugaresParaEscolher } from './acoes.ts';
 import { achar, novaParede } from '../dominio/croqui.ts';
 import { type Caixa, caixaDosPontos, distancia, meio, type Ponto, soma, vezes } from '../dominio/geometria.ts';
+import { caminhoDaLinha } from '../dominio/linhas.ts';
 import { casasDaCalculada, temEscala } from '../dominio/medidas.ts';
 import { escreverMedida } from '../dominio/numeros.ts';
 import { desenhoDaCota, MARCADOR_MM } from '../dominio/papel.ts';
@@ -118,7 +119,7 @@ function destacar(ctx: Ctx, croqui: Croqui, x: Elemento, P: (m: Ponto) => Ponto,
   const cor = podeMexer(croqui, x) ? AZUL : CINZA;
   const tracejado = podeMexer(croqui, x) ? [] : [5, 4];
   if (x.tipo === 'linha' || x.tipo === 'cota') {
-    const pontos = x.tipo === 'linha' ? x.pontos : (({ p, q }) => [p, q])(desenhoDaCota(x, amb.mm));
+    const pontos = x.tipo === 'linha' ? caminhoDaLinha(x) : (({ p, q }) => [p, q])(desenhoDaCota(x, amb.mm));
     poligono(ctx, pontos.map(P), false);
     ctx.globalAlpha = 0.32;
     tracar(ctx, 9, cor);
@@ -197,7 +198,8 @@ function desenharPrevia(ctx: Ctx, e: EstadoDoEditor, croqui: Croqui, P: (m: Pont
       else ctx.ellipse((p.x + q.x) / 2, (p.y + q.y) / 2, Math.abs(q.x - p.x) / 2, Math.abs(q.y - p.y) / 2, 0, 0, Math.PI * 2);
       tracar(ctx, 2, AZUL, [6, 5]);
     } else {
-      poligono(ctx, [P(a), P(b)], false);
+      const novo = criarDesenho(ferramenta, [a, b]);
+      poligono(ctx, novo?.tipo === 'linha' ? caminhoDaLinha(novo).map(P) : [P(a), P(b)], false);
       tracar(ctx, 2.2, AZUL, ferramenta === 'medida' || ferramenta === 'calibrar' ? [7, 5] : []);
     }
     // Só há número para mostrar quando o croqui tem escala; e ele é calculado, daí o sinal.

@@ -38,6 +38,16 @@ export const esquemaSimbolo = z.object({
   naVia: z.enum(['ao-longo', 'atravessado', 'de-borda-a-borda']).optional(),
   /** Pode ser espelhado sem mudar de significado. */
   espelhavel: z.boolean().default(true),
+  /** Tem partes que recebem a cor escolhida, marcadas no arquivo com data-pintura="sim". */
+  pintavel: z.boolean().default(false),
+  /** Letra da etiqueta que identifica o objeto na legenda, como o V de V1. */
+  etiqueta: z.string().max(2).optional(),
+  /** Símbolos com a mesma família são o mesmo objeto em outra posição. A lista mostra só o primeiro. */
+  familia: z.string().optional(),
+  /** Nome desta posição entre as da família. */
+  variante: z.string().optional(),
+  /** Aceita um texto curto no meio do desenho, como o número da placa de velocidade. */
+  escrito: z.object({ rotulo: z.string(), exemplo: z.string(), tamanho: z.number().positive() }).optional(),
   /** Outras palavras que acham o símbolo na busca. */
   palavras: z.array(z.string()).default([]),
 });
@@ -68,6 +78,14 @@ export const vias: ViaPronta[] = validos(manifesto.vias, esquemaViaPronta, 'via'
 
 const porId = new Map(simbolos.map((s) => [s.id, s]));
 export const acharSimbolo = (id: string): Simbolo | undefined => porId.get(id);
+
+/** O objeto em todas as posições que ele tem. Vazia para quem só tem uma. */
+export const posicoesDe = (s: Simbolo): Simbolo[] => (s.familia ? simbolos.filter((x) => x.familia === s.familia) : []);
+
+/** O que aparece nas listas: um cartão por objeto. As outras posições são escolhidas depois, ou achadas na busca. */
+const primeiros = new Map<string, Simbolo>();
+for (const s of simbolos) if (s.familia && !primeiros.has(s.familia)) primeiros.set(s.familia, s);
+export const naLista = (s: Simbolo): boolean => !s.familia || primeiros.get(s.familia) === s;
 
 /** Só entra na lista o veículo que tem todas as vistas desenhadas. */
 export const veiculos: Veiculo[] = validos(manifesto.veiculos, esquemaVeiculo, 'veículo').filter((v) => VISTAS.every((vista) => porId.has(`${v.id}-${vista}`)));

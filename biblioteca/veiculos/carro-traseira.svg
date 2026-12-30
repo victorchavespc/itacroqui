@@ -3,11 +3,11 @@
   <g transform="translate(196 0) scale(-1 1)">
     <rect fill="#33383d" x="22" y="116" width="26" height="31" rx="4"/>
   </g>
-  <path d="M42 52L22 48Q14 49 15 58L36 62Z"/>
+  <path data-pintura="sim" d="M42 52L22 48Q14 49 15 58L36 62Z"/>
   <g transform="translate(196 0) scale(-1 1)">
-    <path d="M42 52L22 48Q14 49 15 58L36 62Z"/>
+    <path data-pintura="sim" d="M42 52L22 48Q14 49 15 58L36 62Z"/>
   </g>
-  <path d="M56 13Q98 4 140 13L160 60Q178 65 181 82L182 120Q181 128 174 128L22 128Q15 128 14 120L15 82Q18 65 36 60Z"/>
+  <path data-pintura="sim" d="M56 13Q98 4 140 13L160 60Q178 65 181 82L182 120Q181 128 174 128L22 128Q15 128 14 120L15 82Q18 65 36 60Z"/>
   <path fill="#e6e7e6" stroke-width="1.6" d="M60 19Q98 11 136 19L151 57Q98 49 45 57Z"/>
   <path fill="none" stroke-width="1.6" d="M36 63Q98 57 160 63M48 62L56 98H140L148 62M15 104Q98 110 181 104"/>
   <path fill="#e6e7e6" stroke-width="1.6" d="M19 72L46 74L50 90L18 92Z"/>

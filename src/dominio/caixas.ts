@@ -2,8 +2,10 @@
 import { ligacoes } from './amarracao.ts';
 import { type Caixa, caixaDosPontos, cantosGirados, crescerCaixa, girar, type Ponto, soma, unirCaixas, vezes } from './geometria.ts';
 import { fontesInformadas, medidaNoDesenho, mostraAmarracao, temEscala, textoDaMedida } from './medidas.ts';
+import { caminhoDaLinha, larguraDaLinha } from './linhas.ts';
 import {
   type Ambiente,
+  caixaDaEtiqueta,
   caixaDaLetra,
   cantosDoTexto,
   centroDoMarcador,
@@ -89,14 +91,16 @@ export function caixaDoElemento(croqui: Croqui, e: Elemento, amb: Ambiente): Cai
       return unirCaixas([caixaDosPontos([e]), caixaDaLetra(e, mm)]);
     case 'via':
       return unirCaixas([caixaDaVia(e), ...medidasMostradas(croqui, e, mm).map((m) => caixaDosPontos(pontosDaCota(m.d, m.texto, amb)))]);
-    case 'simbolo':
-      return caixaDosPontos(cantosDoObjeto(e, amb));
+    case 'simbolo': {
+      const etiqueta = caixaDaEtiqueta(e, amb);
+      return unirCaixas([caixaDosPontos(cantosDoObjeto(e, amb)), ...(etiqueta ? [etiqueta] : [])]);
+    }
     case 'forma':
       return crescerCaixa(caixaDosPontos(cantosGirados(e, e.largura, e.altura, e.giro)), (LINHA_MM[e.espessura] / 2) * mm);
     case 'imagem':
       return caixaDosPontos(cantosGirados(e, e.largura, e.altura, e.giro));
     case 'linha':
-      return crescerCaixa(caixaDosPontos(e.pontos), (e.seta === 'nenhuma' ? LINHA_MM[e.espessura] / 2 : 1.6) * mm);
+      return crescerCaixa(caixaDosPontos(caminhoDaLinha(e)), Math.max(larguraDaLinha(e, mm) / 2, (e.seta === 'nenhuma' ? 0 : 1.6) * mm));
     case 'texto': {
       const t = medidasDoTexto(e, amb);
       return caixaDosPontos(cantosGirados(e, t.largura, t.altura, e.giro));

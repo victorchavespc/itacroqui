@@ -15,6 +15,11 @@ export interface Traco {
   espessura: number;
   tracejado: number[] | null;
   regra: 'nonzero' | 'evenodd';
+  /** Parte que recebe a cor escolhida pelo Perito, como a lataria de um veículo. */
+  pintura: boolean;
+  /** Cores no estilo realista. Null usa a cor do desenho técnico. */
+  real: string | null;
+  linhaReal: string | null;
 }
 
 export interface DesenhoVetorial {
@@ -60,6 +65,9 @@ interface Estilo {
   espessura: number;
   tracejado: string;
   regra: string;
+  pintura: boolean;
+  real: string | null;
+  linhaReal: string | null;
 }
 
 const NAO_DESENHA = new Set(['title', 'desc', 'metadata', 'defs']);
@@ -119,6 +127,9 @@ export function lerSvg(codigo: string): DesenhoVetorial {
       espessura: atr('stroke-width') === null ? herdado.espessura : num('stroke-width'),
       tracejado: atr('stroke-dasharray') ?? herdado.tracejado,
       regra: atr('fill-rule') ?? herdado.regra,
+      pintura: atr('data-pintura') === null ? herdado.pintura : atr('data-pintura') === 'sim',
+      real: atr('data-real') ?? herdado.real,
+      linhaReal: atr('data-real-linha') ?? herdado.linhaReal,
     };
     if (estilo.fundo.startsWith('url') || estilo.linha.startsWith('url')) throw new Error('degradê não suportado');
     const matriz = multiplicar(acima, lerTransform(el.getAttribute('transform')));
@@ -138,9 +149,12 @@ export function lerSvg(codigo: string): DesenhoVetorial {
       espessura: estilo.espessura,
       tracejado: estilo.tracejado === 'none' ? null : estilo.tracejado.split(/[\s,]+/).map(Number),
       regra: estilo.regra === 'evenodd' ? 'evenodd' : 'nonzero',
+      pintura: estilo.pintura,
+      real: estilo.real,
+      linhaReal: estilo.linhaReal,
     });
   };
-  visitar(raiz, { fundo: '#000', linha: 'none', espessura: 1, tracejado: 'none', regra: 'nonzero' }, IDENTIDADE);
+  visitar(raiz, { fundo: '#000', linha: 'none', espessura: 1, tracejado: 'none', regra: 'nonzero', pintura: false, real: null, linhaReal: null }, IDENTIDADE);
   if (tracos.length === 0) throw new Error('desenho vazio');
 
   // A linha principal é a definida na raiz do arquivo; sem ela, a mais grossa.

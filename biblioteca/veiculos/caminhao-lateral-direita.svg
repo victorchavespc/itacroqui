@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 309" fill="#fff" stroke="#15181b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
   <g transform="translate(850 0) scale(-1 1)">
     <rect fill="#33383d" x="196" y="226" width="640" height="22"/>
-    <path d="M10 236V196Q12 176 18 166L38 74Q42 62 56 60H190V250H22Q10 250 10 236Z"/>
+    <path data-pintura="sim" d="M10 236V196Q12 176 18 166L38 74Q42 62 56 60H190V250H22Q10 250 10 236Z"/>
     <path fill="#e6e7e6" stroke-width="2.6" d="M32 150L50 82Q53 74 62 74H92V150Z"/>
     <path fill="#e6e7e6" stroke-width="2.6" d="M100 74H168V150H100Z"/>
     <path fill="none" stroke-width="2.6" d="M96 66V240M176 66V240M96 240H176M106 166H124"/>
@@ -11,7 +11,7 @@
     <rect x="214" y="6" width="630" height="222" rx="3"/>
     <path fill="none" stroke-width="2.6" d="M293 6V228M372 6V228M451 6V228M530 6V228M609 6V228M688 6V228M767 6V228"/>
     <path fill="#e6e7e6" stroke-width="2.6" d="M828 238H846V250H828Z"/>
-    <path d="M46 252A52 52 0 0 1 150 252Z"/>
+    <path data-pintura="sim" d="M46 252A52 52 0 0 1 150 252Z"/>
     <circle fill="#33383d" cx="98" cy="260" r="46"/>
     <circle stroke-width="2.6" cx="98" cy="260" r="27.6"/>
     <circle stroke-width="2.6" cx="98" cy="260" r="11.04"/>

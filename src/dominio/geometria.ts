@@ -99,7 +99,7 @@ export function areaComSinal(poligono: Ponto[]): number {
   return s / 2;
 }
 
-export function caixaDosPontos(pontos: Ponto[]): Caixa {
+export function caixaDosPontos(pontos: readonly Ponto[]): Caixa {
   const xs = pontos.map((p) => p.x);
   const ys = pontos.map((p) => p.y);
   const x = Math.min(...xs);

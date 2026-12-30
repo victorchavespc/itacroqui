@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 311 1200" fill="#fff" stroke="#15181b" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="translate(0 1200) rotate(-90)">
+    <g transform="translate(1200 0) scale(-1 1)">
+      <path data-pintura="sim" d="M8 236V70Q12 14 44 8H1166Q1192 10 1194 40V240Q1194 252 1182 252H22Q8 252 8 236Z"/>
+      <path fill="#e6e7e6" stroke-width="2.8" d="M16 132V72Q20 26 46 22H78V140H20Z"/>
+      <rect fill="#e6e7e6" stroke-width="2.8" x="190" y="34" width="96" height="96" rx="6"/>
+      <rect fill="#e6e7e6" stroke-width="2.8" x="284" y="34" width="96" height="96" rx="6"/>
+      <rect fill="#e6e7e6" stroke-width="2.8" x="378" y="34" width="96" height="96" rx="6"/>
+      <rect fill="#e6e7e6" stroke-width="2.8" x="472" y="34" width="96" height="96" rx="6"/>
+      <rect fill="#e6e7e6" stroke-width="2.8" x="684" y="34" width="96" height="96" rx="6"/>
+      <rect fill="#e6e7e6" stroke-width="2.8" x="778" y="34" width="96" height="96" rx="6"/>
+      <rect fill="#e6e7e6" stroke-width="2.8" x="872" y="34" width="96" height="96" rx="6"/>
+      <rect fill="#e6e7e6" stroke-width="2.8" x="966" y="34" width="96" height="96" rx="6"/>
+      <rect fill="#e6e7e6" stroke-width="2.8" x="1060" y="34" width="96" height="96" rx="6"/>
+      <path fill="none" stroke-width="2.8" d="M12 160H1192"/>
+      <path stroke-width="2.8" d="M10 188L40 190V210L9 210Z"/>
+      <path fill="#e6e7e6" stroke-width="2.8" d="M1192 176L1176 176V208H1193Z"/>
+      <path stroke-width="2.8" d="M36 18L20 10V52L32 56Z"/>
+      <path data-pintura="sim" d="M196 254A56 56 0 0 1 308 254Z"/>
+      <circle fill="#33383d" cx="252" cy="262" r="46"/>
+      <circle stroke-width="2.8" cx="252" cy="262" r="27.6"/>
+      <circle stroke-width="2.8" cx="252" cy="262" r="11.04"/>
+      <path data-pintura="sim" d="M844 254A56 56 0 0 1 956 254Z"/>
+      <circle fill="#33383d" cx="900" cy="262" r="46"/>
+      <circle stroke-width="2.8" cx="900" cy="262" r="27.6"/>
+      <circle stroke-width="2.8" cx="900" cy="262" r="11.04"/>
+      <rect x="92" y="30" width="84" height="214" rx="4"/>
+      <path fill="#e6e7e6" stroke-width="2.8" d="M134 30V244M100 40H126V150H100ZM142 40H168V150H142Z"/>
+      <rect x="572" y="30" width="100" height="214" rx="4"/>
+      <path fill="#e6e7e6" stroke-width="2.8" d="M622 30V244M582 40H614V150H582ZM630 40H662V150H630Z"/>
+    </g>
+  </g>
+</svg>

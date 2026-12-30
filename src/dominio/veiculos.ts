@@ -53,7 +53,7 @@ export function montarVeiculo(veiculo: Pick<Veiculo, 'id'>, vistas: readonly Vis
   const nomes: Texto[] = [];
   const por = (v: Vista, x: number, y: number, largura: number, altura: number) => {
     simbolos.set(v, { id: novoId(), tipo: 'simbolo', simbolo: `${veiculo.id}-${v}`, x: x + largura / 2, y: y + altura / 2, giro: 0, largura, altura, espelhar: false, travado: false });
-    nomes.push({ id: novoId(), tipo: 'texto', x: x + largura / 2, y: y + altura + vao * 0.42, giro: 0, texto: NOME_DA_VISTA[v], tamanho: 'pequeno', negrito: false, travado: false });
+    nomes.push({ id: novoId(), tipo: 'texto', x: x + largura / 2, y: y + altura + vao * 0.42, giro: 0, texto: NOME_DA_VISTA[v], tamanho: 'pequeno', negrito: false, cor: 'preto', travado: false });
   };
 
   // Espaço à esquerda da coluna da direita para a medida da altura.

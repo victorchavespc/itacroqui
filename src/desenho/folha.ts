@@ -3,7 +3,7 @@ import { LARGURA_MM, metrosPorMm } from '../dominio/escala.ts';
 import type { Croqui } from '../dominio/tipos.ts';
 import { ambienteDe } from './ambiente.ts';
 import { desenharElementos } from './elementos.ts';
-import { LARGURA, Pincel, POR_MM } from './pincel.ts';
+import { type ComoDesenhar, LARGURA, Pincel, POR_MM } from './pincel.ts';
 import { desenharRodape, montarRodape, type Rodape } from './rodape.ts';
 
 export interface MedidasDaFolha {
@@ -31,13 +31,15 @@ export function medirFolha(croqui: Croqui): MedidasDaFolha {
 export function desenharFolha(
   ctx: CanvasRenderingContext2D,
   croqui: Croqui,
-  { pretoBranco = croqui.saida.pretoBranco, edicao = false } = {},
+  { pretoBranco = croqui.saida.pretoBranco, edicao = false, estilo = croqui.saida.estilo, transparente = false }: ComoDesenhar & { transparente?: boolean } = {},
 ): void {
   const m = medirFolha(croqui);
-  const pincel = new Pincel(ctx, croqui.folha, ambienteDe(croqui), pretoBranco, edicao);
+  const pincel = new Pincel(ctx, croqui.folha, ambienteDe(croqui), { pretoBranco, edicao, estilo });
   ctx.save();
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, LARGURA, m.alturaTotal * POR_MM);
+  if (!transparente) {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, LARGURA, m.alturaTotal * POR_MM);
+  }
   ctx.save();
   ctx.translate(0, m.alturaDoDesenho * POR_MM);
   desenharRodape(pincel, m.rodape);
@@ -53,7 +55,7 @@ export function desenharFolha(
 }
 
 /** Folha inteira num canvas novo, com a largura pedida em pixels. */
-export function folhaEmCanvas(croqui: Croqui, larguraPx: number, pretoBranco?: boolean): HTMLCanvasElement {
+export function folhaEmCanvas(croqui: Croqui, larguraPx: number, como: Parameters<typeof desenharFolha>[2] = {}): HTMLCanvasElement {
   const m = medirFolha(croqui);
   const tela = document.createElement('canvas');
   const escala = larguraPx / LARGURA;
@@ -61,6 +63,6 @@ export function folhaEmCanvas(croqui: Croqui, larguraPx: number, pretoBranco?: b
   tela.height = Math.round(m.alturaTotal * POR_MM * escala);
   const ctx = tela.getContext('2d')!;
   ctx.scale(escala, escala);
-  desenharFolha(ctx, croqui, { pretoBranco });
+  desenharFolha(ctx, croqui, como);
   return tela;
 }

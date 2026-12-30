@@ -8,6 +8,7 @@ import { LARGURA, POR_MM } from '../desenho/pincel.ts';
 import { achar, criarParede, inserir } from '../dominio/croqui.ts';
 import type { PontoEncaixado } from '../dominio/encaixe.ts';
 import { distancia, meio, type Ponto, soma, sub, vezes } from '../dominio/geometria.ts';
+import { ladoDaGrade } from '../dominio/grade.ts';
 import { paredesPorMedir } from '../dominio/medidas.ts';
 import { type Croqui, type Elemento, type Parede, podeMexer } from '../dominio/tipos.ts';
 import { presoPelaAmarracao } from '../dominio/acompanhar.ts';
@@ -23,7 +24,7 @@ import {
   selecionar,
 } from './acoes.ts';
 import { type Alca, alcasDe } from './alcas.ts';
-import { arrastarAlca, arrastarElementos, type Condicoes, encaixarOuSoltar, type Passo, semLugarFixo } from './arrasto.ts';
+import { arrastarAlca, arrastarElementos, type Condicoes, encaixarNaGrade, encaixarOuSoltar, type Passo, semLugarFixo } from './arrasto.ts';
 import { croquiAtual, ensaiar, gravar, ler, mudar, pararVista, verTudo } from './estado.ts';
 import { elementoEm, elementosNoLaco } from './toque.ts';
 import { aproximar, enquadrar, paraLocal, pxPorMetro, telaLarga, type Vista } from './vista.ts';
@@ -253,7 +254,7 @@ export class Gestos {
   private condicoes(): Condicoes {
     const croqui = croquiAtual();
     const { encaixe } = ler();
-    return { amb: ambienteDe(croqui), tol: encaixe && !this.solto ? folga().encaixe / px() : 0 };
+    return { amb: ambienteDe(croqui), tol: encaixe && !this.solto ? folga().encaixe / px() : 0, grade: croqui.grade.grudar && !this.solto ? ladoDaGrade(croqui) : null };
   }
 
   private encaixar(p: Ponto): PontoEncaixado {
@@ -261,15 +262,17 @@ export class Gestos {
     const croqui = croquiAtual();
     // Na foto o ponto vai exatamente onde a pessoa toca: nada nela serve de encaixe.
     if (ferramenta === 'calibrar') return { ponto: noLocal(p), tipo: 'livre', guias: [] };
+    const { tol, grade } = this.condicoes();
     if (ferramenta === 'ponto-fixo') {
       const ignorar = semLugarFixo(croqui).filter((id) => achar(croqui, id)?.tipo !== 'referencia');
-      return encaixarOuSoltar(croqui, noLocal(p), this.condicoes().tol, { ignorar });
+      return encaixarNaGrade(encaixarOuSoltar(croqui, noLocal(p), tol, { ignorar }), grade);
     }
-    return encaixarOuSoltar(croqui, noLocal(p), this.condicoes().tol, {
+    const r = encaixarOuSoltar(croqui, noLocal(p), tol, {
       angulos: true,
       ...(inicio ? { origem: inicio.ponto } : {}),
       ...(inicio?.ancora ? { ancoraDaOrigem: inicio.ancora } : {}),
     });
+    return encaixarNaGrade(r, grade);
   }
 
   /** Lugar possível do vestígio que foi tocado. */

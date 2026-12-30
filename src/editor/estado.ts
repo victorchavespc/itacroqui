@@ -13,9 +13,9 @@ import type { MedidaLida } from '../dominio/numeros.ts';
 import type { Amarracao, Croqui } from '../dominio/tipos.ts';
 import { enquadrar, manterNoLugar, type Tela, telaLarga, type Vista } from './vista.ts';
 
-export type FerramentaDeDesenho = 'linha' | 'seta' | 'livre' | 'retangulo' | 'elipse';
+export type FerramentaDeDesenho = 'linha' | 'seta' | 'seta-curva' | 'livre' | 'retangulo' | 'elipse' | 'muro' | 'cerca' | 'defensa' | 'pneu' | 'sulco';
 export type Ferramenta = 'selecionar' | 'parede' | 'medida' | 'ponto-fixo' | 'calibrar' | FerramentaDeDesenho;
-export type Painel = 'simbolos' | 'vestigio' | 'lista' | 'camadas' | 'escala' | 'desenho' | 'mais' | 'editar' | 'comodo' | 'titulo' | 'amarrar' | 'calibrar';
+export type Painel = 'simbolos' | 'vestigio' | 'lista' | 'camadas' | 'escala' | 'desenho' | 'mais' | 'editar' | 'comodo' | 'titulo' | 'amarrar' | 'calibrar' | 'grade' | 'girar' | 'dados';
 
 /** O que já foi preenchido da amarração. Fica aqui para não se perder quando se vai ao desenho marcar um ponto fixo. */
 export interface Amarrando {

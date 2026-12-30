@@ -1,13 +1,17 @@
 // Formulário de uma via já colocada no croqui.
 import { useState } from 'react';
-import { CampoGiro, CampoMedida, Escolha, Interruptor } from '../../comum/campos.tsx';
+import { CampoGiro, CampoMedida, CampoLista, Escolha, Interruptor } from '../../comum/campos.tsx';
 import { FONTE_PENDENTE } from '../../dominio/medidas.ts';
 import type { Croqui, Medida, MedidaDaVia, Via } from '../../dominio/tipos.ts';
-import { medidasQueDefinem, nomeDaMedida, podeTerCanteiro } from '../../dominio/vias.ts';
+import { comSaidas, limitesDoAngulo, medidasQueDefinem, nomeDaMedida, podeTerCanteiro } from '../../dominio/vias.ts';
+import { trocar } from '../../dominio/croqui.ts';
 import { alterar, definirMedidaDaVia } from '../acoes.ts';
+import { croquiAtual, gravar } from '../estado.ts';
 import { Origem } from './Origem.tsx';
 
 const FAIXAS = [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']] as const;
+/** Curvas mais comuns, para não precisar digitar. */
+const CURVAS = [15, 30, 45, 60, 90, 180];
 
 export function FormViaNoCroqui({ croqui, e }: { croqui: Croqui; e: Via }) {
   const campos = medidasQueDefinem(e);
@@ -53,6 +57,12 @@ export function FormViaNoCroqui({ croqui, e }: { croqui: Croqui; e: Via }) {
       <Origem origem={escolha.origem} fonte={escolha.fonte} aoMudar={mudarOrigem} />
       <Interruptor rotulo="Mostrar as medidas na imagem" ligado={e.mostrarMedidas} aoMudar={(mostrarMedidas) => alterar(e.id, { mostrarMedidas })} />
       <Escolha
+        rotulo="Piso"
+        opcoes={[['asfalto', 'Asfalto'], ['calcamento', 'Calçamento'], ['terra', 'Terra'], ['ciclovia', 'Ciclovia']]}
+        valor={e.pavimento}
+        aoMudar={(pavimento) => alterar(e.id, { pavimento })}
+      />
+      <Escolha
         rotulo="Ao lado da pista"
         opcoes={[['nenhuma', 'Nada'], ['calcada', 'Calçada'], ['acostamento', 'Acostamento']]}
         valor={e.beira}
@@ -71,21 +81,45 @@ export function FormViaNoCroqui({ croqui, e }: { croqui: Croqui; e: Via }) {
         <>
           <Interruptor rotulo="Mão única" ligado={e.maoUnica} aoMudar={(maoUnica) => alterar(e.id, { maoUnica })} />
           {!e.maoUnica && (
-            <Escolha
+            <CampoLista
               rotulo="Linha do meio"
-              opcoes={[['nenhuma', 'Sem'], ['tracejada', 'Tracejada'], ['continua', 'Contínua'], ['dupla', 'Dupla']]}
+              opcoes={[
+                ['nenhuma', 'Sem linha'],
+                ['tracejada', 'Tracejada'],
+                ['continua', 'Contínua'],
+                ['dupla', 'Dupla contínua'],
+                ['continua-tracejada', 'Contínua e tracejada'],
+                ['tracejada-continua', 'Tracejada e contínua'],
+              ]}
               valor={e.divisoria}
               aoMudar={(divisoria) => alterar(e.id, { divisoria })}
             />
           )}
         </>
       )}
+      {e.forma === 'rotatoria' && (
+        <Escolha
+          rotulo="Vias que chegam na rotatória"
+          opcoes={[['0', 'Nenhuma'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']]}
+          valor={String(e.bracos.length) as '0'}
+          aoMudar={(n) => gravar(trocar<Via>(croquiAtual(), e.id, (v) => comSaidas(v, Number(n))))}
+        />
+      )}
+      {e.forma === 'curva' && (
+        <div className="chips" role="group" aria-label="Quanto a via vira">
+          {CURVAS.map((g) => (
+            <button key={g} aria-pressed={e.angulo === g} onClick={() => alterar(e.id, { angulo: g })}>
+              {g}°
+            </button>
+          ))}
+        </div>
+      )}
       <div className="dupla">
         {e.forma !== 'reta' && e.forma !== 'rotatoria' && (
           <CampoGiro
             rotulo={e.forma === 'curva' ? 'Quanto a via vira' : 'Ângulo entre as vias'}
             valor={e.angulo}
-            aoDefinir={(angulo) => alterar(e.id, { angulo: Math.min(165, Math.max(15, angulo)) })}
+            aoDefinir={(angulo) => alterar(e.id, { angulo: Math.min(limitesDoAngulo(e)[1], Math.max(limitesDoAngulo(e)[0], angulo)) })}
           />
         )}
         <CampoGiro valor={e.giro} aoDefinir={(giro) => alterar(e.id, { giro: ((giro % 360) + 360) % 360 })} />

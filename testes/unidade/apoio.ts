@@ -121,6 +121,7 @@ export const via = (forma: Via['forma'], mais: Partial<Via> = {}): Via => ({
   transversal: 6,
   canteiro: 0,
   raio: 30,
+  pavimento: 'asfalto',
   ilha: 10,
   anel: 6,
   beira: 'nenhuma',

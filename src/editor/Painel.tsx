@@ -2,14 +2,16 @@
 import { type ReactNode, useState } from 'react';
 import { CampoTexto, Escolha } from '../comum/campos.tsx';
 import { FormComodo } from '../comum/FormComodo.tsx';
+import { FormDados } from '../comum/FormDados.tsx';
 import { FormVia } from '../comum/FormVia.tsx';
 import { Icone, type NomeDoIcone } from '../comum/Icone.tsx';
 import { achar } from '../dominio/croqui.ts';
-import { abrirPainel, colocarComodo, colocarNorte, colocarTexto, colocarVia, fecharEdicao, pronto, usarFerramenta } from './acoes.ts';
-import { type FerramentaDeDesenho, gravar, mudar, type Painel as NomeDoPainel, useEditor } from './estado.ts';
+import { abrirPainel, colocarComodo, colocarNorte, colocarTexto, colocarVia, fecharEdicao, limparTudo, pronto, usarFerramenta } from './acoes.ts';
+import { croquiAtual, type FerramentaDeDesenho, gravar, mudar, type Painel as NomeDoPainel, useEditor } from './estado.ts';
 import { Editar, nomeDoElemento } from './paineis/Editar.tsx';
 import { Amarrar } from './paineis/Amarrar.tsx';
 import { Calibrar } from './paineis/Calibrar.tsx';
+import { PainelDaGrade, PainelDeGirar } from './paineis/Grade.tsx';
 import { Camadas, ListaDeVestigios, SituacaoDaEscala } from './paineis/Listas.tsx';
 import { NovoVestigio, Simbolos } from './paineis/Simbolos.tsx';
 
@@ -24,6 +26,9 @@ const TITULO: Record<Exclude<NomeDoPainel, 'editar' | 'amarrar'>, string> = {
   comodo: 'Cômodo ou via',
   calibrar: 'Foto ou planta',
   titulo: 'Título do croqui',
+  grade: 'Grade',
+  girar: 'Girar o desenho',
+  dados: 'Dados do caso',
 };
 
 function BotaoDaGrade({ icone, nome, fazer }: { icone: NomeDoIcone; nome: string; fazer: () => void }) {
@@ -38,9 +43,15 @@ function BotaoDaGrade({ icone, nome, fazer }: { icone: NomeDoIcone; nome: string
 const DESENHOS: readonly [FerramentaDeDesenho, NomeDoIcone, string][] = [
   ['linha', 'linha', 'Linha'],
   ['seta', 'seta', 'Seta'],
+  ['seta-curva', 'curva', 'Seta em curva'],
   ['livre', 'livre', 'Mão livre'],
   ['retangulo', 'retangulo', 'Retângulo'],
   ['elipse', 'elipse', 'Elipse'],
+  ['muro', 'muro', 'Muro'],
+  ['cerca', 'cerca', 'Cerca'],
+  ['defensa', 'defensa', 'Defensa metálica'],
+  ['pneu', 'pneu', 'Marca de pneu'],
+  ['sulco', 'sulco', 'Sulco no piso'],
 ];
 
 function Mais({ larga }: { larga: boolean }) {
@@ -64,6 +75,10 @@ function Mais({ larga }: { larga: boolean }) {
           mudar({ varios: true });
         }}
       />
+      <BotaoDaGrade icone="grade" nome="Grade" fazer={() => abrirPainel('grade')} />
+      <BotaoDaGrade icone="girar" nome="Girar o desenho" fazer={() => abrirPainel('girar')} />
+      <BotaoDaGrade icone="dados" nome="Dados do caso" fazer={() => abrirPainel('dados')} />
+      <BotaoDaGrade icone="limpar" nome="Limpar tudo" fazer={limparTudo} />
     </div>
   );
 }
@@ -74,6 +89,16 @@ function Titulo() {
     <>
       <CampoTexto rotulo="Sai embaixo do desenho" valor={croqui.titulo} semQuebra aoMudar={(titulo) => gravar({ ...croqui, titulo: titulo.trim() })} />
       <p className="nota">O que vem antes dos dois-pontos sai em negrito.</p>
+    </>
+  );
+}
+
+function DadosDoCaso() {
+  const croqui = useEditor((s) => s.croqui)!;
+  return (
+    <>
+      <FormDados dados={croqui.dados} aoMudar={(dados) => gravar({ ...croquiAtual(), dados })} />
+      <p className="nota">Saem só no PDF. Ficam neste aparelho e no arquivo .croqui: ao enviar o arquivo, eles vão junto.</p>
     </>
   );
 }
@@ -126,6 +151,12 @@ export function ConteudoDoPainel({ painel, larga }: { painel: NomeDoPainel; larg
       return <Calibrar />;
     case 'titulo':
       return <Titulo />;
+    case 'grade':
+      return <PainelDaGrade />;
+    case 'girar':
+      return <PainelDeGirar />;
+    case 'dados':
+      return <DadosDoCaso />;
     case 'editar':
       return <Editar />;
   }

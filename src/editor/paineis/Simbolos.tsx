@@ -1,10 +1,12 @@
 // Gaveta de símbolos e de vestígios. Tocar coloca no desenho; no computador também dá para arrastar.
 import { type DragEvent, useDeferredValue, useState } from 'react';
-import { buscarSimbolos, categorias, miniaturaDoSimbolo, type Simbolo, simbolos } from '../../biblioteca/biblioteca.ts';
+import { buscarSimbolos, categorias, miniaturaDoSimbolo, naLista, type Simbolo, simbolos } from '../../biblioteca/biblioteca.ts';
 import { Icone } from '../../comum/Icone.tsx';
 import { AMARELO, TINTA } from '../../desenho/cores.ts';
 import { emOrdem, proximoNumero } from '../../dominio/vestigios.ts';
-import { abrirPainel, colocarSimbolo, colocarVestigio } from '../acoes.ts';
+import { combina } from '../../dominio/dados.ts';
+import { NOME_DO_ESTILO } from '../../dominio/linhas.ts';
+import { abrirPainel, colocarSimbolo, colocarVestigio, usarFerramenta } from '../acoes.ts';
 import { useEditor } from '../estado.ts';
 
 /** Tipo do dado que acompanha o símbolo arrastado com o mouse. */
@@ -24,8 +26,10 @@ function Cartao({ s }: { s: Simbolo }) {
   );
 }
 
+const DE_DESENHAR = ['muro', 'cerca', 'defensa', 'pneu', 'sulco'] as const;
+
 /** Vêm primeiro nos croquis de via e de veículo. */
-const DE_RUA = new Set(['veiculos', 'sinalizacao']);
+const DE_RUA = new Set(['veiculos', 'sinalizacao', 'animais']);
 /** A categoria aberta não pode ficar escondida no fim da fila. */
 const aVista = (botao: HTMLElement | null): void => {
   const fila = botao?.parentElement;
@@ -44,7 +48,9 @@ export function Simbolos() {
   const tipo = useEditor((s) => s.croqui!.tipo);
   const ordenadas = tipo === 'via' || tipo === 'veiculo' ? [...categorias].sort((a, b) => Number(DE_RUA.has(b.id)) - Number(DE_RUA.has(a.id))) : categorias;
   const termo = useDeferredValue(busca);
-  const achados = termo.trim() ? buscarSimbolos(simbolos, termo) : simbolos.filter((s) => s.categoria === categoria);
+  const achados = termo.trim() ? buscarSimbolos(simbolos, termo) : simbolos.filter((s) => s.categoria === categoria && naLista(s));
+  // Muro, cerca e marca de pneu são desenhados de um ponto ao outro, e não colocados prontos.
+  const linhas = termo.trim() ? DE_DESENHAR.filter((id) => combina(NOME_DO_ESTILO[id], termo.trim())) : [];
   return (
     <div className="simbolos">
       <label className="busca">
@@ -82,7 +88,17 @@ export function Simbolos() {
           <Cartao key={s.id} s={s} />
         ))}
       </div>
-      {achados.length === 0 && <p className="nota">Nada com esse nome. Tente outra palavra ou desenhe com Mais, Desenho.</p>}
+      {linhas.length > 0 && (
+        <div className="grade">
+          {linhas.map((id) => (
+            <button key={id} className="cartao com-icone" onClick={() => usarFerramenta(id)}>
+              <Icone nome={id} tamanho={30} />
+              {NOME_DO_ESTILO[id]}
+            </button>
+          ))}
+        </div>
+      )}
+      {achados.length + linhas.length === 0 && <p className="nota">Nada com esse nome. Tente outra palavra ou desenhe com Mais, Desenho.</p>}
     </div>
   );
 }
