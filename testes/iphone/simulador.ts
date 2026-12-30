@@ -297,6 +297,22 @@ async function porSimbolo(nome: string): Promise<void> {
   await tocar('botao', nome);
 }
 
+/** Na primeira vez o Safari demora a abrir, e o safaridriver desiste antes. Abre antes e tenta de novo. */
+async function comecar(): Promise<{ sessionId: string; capabilities: Record<string, unknown> }> {
+  for (let vez = 1; ; vez++) {
+    try {
+      return await pedir('POST', '/session', {
+        capabilities: { alwaysMatch: { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': udid } },
+      });
+    } catch (e) {
+      console.log(`Safari não respondeu (${vez}): ${String(e).slice(0, 400)}`);
+      await captura(`safari-nao-respondeu-${vez}`);
+      if (vez === 5) throw e;
+      await esperar(5000);
+    }
+  }
+}
+
 const { udid, nome } = acharAparelho();
 console.log(`Aparelho: ${nome}`);
 try {
@@ -306,14 +322,15 @@ try {
 }
 simctl('bootstatus', udid, '-b');
 let servidor = await abrirSite();
+simctl('openurl', udid, SITE);
+await esperar(20_000);
+await captura('safari-aberto');
 const motorista = spawn('safaridriver', ['-p', String(PORTA)], { stdio: 'inherit' });
 await ate('o safaridriver', () => noAr(`http://localhost:${PORTA}/status`), 30_000);
 
 let falhou = true;
 try {
-  const { sessionId, capabilities } = await pedir<{ sessionId: string; capabilities: Record<string, unknown> }>('POST', '/session', {
-    capabilities: { alwaysMatch: { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': udid } },
-  });
+  const { sessionId, capabilities } = await comecar();
   sessao = sessionId;
   console.log(JSON.stringify(capabilities));
   await safari('/timeouts', { script: 120_000, pageLoad: 120_000 });
