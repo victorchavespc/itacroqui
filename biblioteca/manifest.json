@@ -1,0 +1,150 @@
+{
+  "categorias": [
+    {"id": "aberturas", "nome": "Portas e janelas"},
+    {"id": "quarto", "nome": "Quarto"},
+    {"id": "sala", "nome": "Sala"},
+    {"id": "cozinha", "nome": "Cozinha"},
+    {"id": "banheiro", "nome": "Banheiro"},
+    {"id": "outros", "nome": "Outros"},
+    {"id": "vestigios", "nome": "Vestígios"}
+  ],
+  "simbolos": [
+    {"id": "porta", "nome": "Porta", "categoria": "aberturas", "arquivo": "aberturas/porta.svg", "largura": 0.8, "altura": 0.8, "encaixe": "porta", "palavras": ["entrada", "folha"]},
+    {"id": "porta-dupla", "nome": "Porta dupla", "categoria": "aberturas", "arquivo": "aberturas/porta-dupla.svg", "largura": 1.6, "altura": 0.8, "encaixe": "porta", "palavras": ["duas folhas"]},
+    {"id": "porta-de-correr", "nome": "Porta de correr", "categoria": "aberturas", "arquivo": "aberturas/porta-de-correr.svg", "largura": 1.6, "altura": 0.15, "encaixe": "janela", "palavras": ["vidro", "box"]},
+    {"id": "vao-livre", "nome": "Vão livre", "categoria": "aberturas", "arquivo": "aberturas/vao-livre.svg", "largura": 0.9, "altura": 0.15, "encaixe": "janela", "palavras": ["passagem", "arco", "abertura"]},
+    {"id": "janela", "nome": "Janela", "categoria": "aberturas", "arquivo": "aberturas/janela.svg", "largura": 1.2, "altura": 0.15, "encaixe": "janela", "palavras": ["vidro"]},
+    {"id": "basculante", "nome": "Basculante", "categoria": "aberturas", "arquivo": "aberturas/basculante.svg", "largura": 0.6, "altura": 0.15, "encaixe": "janela", "palavras": ["janela", "vitrô", "banheiro"]},
+    {"id": "portao", "nome": "Portão", "categoria": "aberturas", "arquivo": "aberturas/portao.svg", "largura": 3.0, "altura": 0.15, "encaixe": "janela", "palavras": ["garagem"]},
+    {"id": "cama-de-casal", "nome": "Cama de casal", "categoria": "quarto", "arquivo": "quarto/cama-de-casal.svg", "largura": 1.38, "altura": 1.88, "palavras": ["colchão"]},
+    {"id": "cama-de-solteiro", "nome": "Cama de solteiro", "categoria": "quarto", "arquivo": "quarto/cama-de-solteiro.svg", "largura": 0.88, "altura": 1.88, "palavras": ["colchão", "beliche"]},
+    {"id": "berco", "nome": "Berço", "categoria": "quarto", "arquivo": "quarto/berco.svg", "largura": 0.7, "altura": 1.3, "palavras": ["bebê", "criança"]},
+    {"id": "guarda-roupa", "nome": "Guarda-roupa", "categoria": "quarto", "arquivo": "quarto/guarda-roupa.svg", "largura": 1.6, "altura": 0.55, "palavras": ["armário", "roupeiro"]},
+    {"id": "criado-mudo", "nome": "Criado-mudo", "categoria": "quarto", "arquivo": "quarto/criado-mudo.svg", "largura": 0.45, "altura": 0.4, "palavras": ["mesa de cabeceira", "abajur"]},
+    {"id": "comoda", "nome": "Cômoda", "categoria": "quarto", "arquivo": "quarto/comoda.svg", "largura": 1.0, "altura": 0.45, "palavras": ["gaveta", "gaveteiro"]},
+    {"id": "escrivaninha", "nome": "Escrivaninha", "categoria": "quarto", "arquivo": "quarto/escrivaninha.svg", "largura": 1.2, "altura": 0.6, "palavras": ["mesa", "computador", "escritório"]},
+    {"id": "sofa-de-2-lugares", "nome": "Sofá de 2 lugares", "categoria": "sala", "arquivo": "sala/sofa-de-2-lugares.svg", "largura": 1.5, "altura": 0.85, "palavras": ["estofado"]},
+    {"id": "sofa-de-3-lugares", "nome": "Sofá de 3 lugares", "categoria": "sala", "arquivo": "sala/sofa-de-3-lugares.svg", "largura": 2.1, "altura": 0.85, "palavras": ["estofado"]},
+    {"id": "poltrona", "nome": "Poltrona", "categoria": "sala", "arquivo": "sala/poltrona.svg", "largura": 0.8, "altura": 0.8, "palavras": ["sofá"]},
+    {"id": "rack-com-tv", "nome": "Rack com TV", "categoria": "sala", "arquivo": "sala/rack-com-tv.svg", "largura": 1.6, "altura": 0.4, "palavras": ["televisão", "estante"]},
+    {"id": "televisao", "nome": "Televisão", "categoria": "sala", "arquivo": "sala/televisao.svg", "largura": 1.1, "altura": 0.12, "palavras": ["tv"]},
+    {"id": "mesa-de-centro", "nome": "Mesa de centro", "categoria": "sala", "arquivo": "sala/mesa-de-centro.svg", "largura": 0.9, "altura": 0.5},
+    {"id": "mesa-com-4-cadeiras", "nome": "Mesa com 4 cadeiras", "categoria": "sala", "arquivo": "sala/mesa-com-4-cadeiras.svg", "largura": 1.2, "altura": 1.5, "palavras": ["jantar"]},
+    {"id": "mesa-redonda", "nome": "Mesa redonda", "categoria": "sala", "arquivo": "sala/mesa-redonda.svg", "largura": 1.5, "altura": 1.5, "palavras": ["jantar", "cadeiras"]},
+    {"id": "cadeira", "nome": "Cadeira", "categoria": "sala", "arquivo": "sala/cadeira.svg", "largura": 0.44, "altura": 0.46, "palavras": ["assento"]},
+    {"id": "estante", "nome": "Estante", "categoria": "sala", "arquivo": "sala/estante.svg", "largura": 1.0, "altura": 0.3, "palavras": ["livros", "prateleira"]},
+    {"id": "tapete", "nome": "Tapete", "categoria": "sala", "arquivo": "sala/tapete.svg", "largura": 2.0, "altura": 1.4},
+    {"id": "geladeira", "nome": "Geladeira", "categoria": "cozinha", "arquivo": "cozinha/geladeira.svg", "largura": 0.7, "altura": 0.7, "palavras": ["refrigerador", "freezer"]},
+    {"id": "fogao", "nome": "Fogão", "categoria": "cozinha", "arquivo": "cozinha/fogao.svg", "largura": 0.56, "altura": 0.6, "palavras": ["cooktop"]},
+    {"id": "pia-de-cozinha", "nome": "Pia", "categoria": "cozinha", "arquivo": "cozinha/pia-de-cozinha.svg", "largura": 1.2, "altura": 0.55, "palavras": ["cuba", "torneira"]},
+    {"id": "bancada", "nome": "Bancada", "categoria": "cozinha", "arquivo": "cozinha/bancada.svg", "largura": 1.0, "altura": 0.6, "palavras": ["balcão"]},
+    {"id": "mesa", "nome": "Mesa", "categoria": "cozinha", "arquivo": "cozinha/mesa.svg", "largura": 1.2, "altura": 0.8},
+    {"id": "armario", "nome": "Armário", "categoria": "cozinha", "arquivo": "cozinha/armario.svg", "largura": 0.8, "altura": 0.35, "palavras": ["despensa"]},
+    {"id": "botijao-de-gas", "nome": "Botijão de gás", "categoria": "cozinha", "arquivo": "cozinha/botijao-de-gas.svg", "largura": 0.36, "altura": 0.36, "palavras": ["glp"], "proporcional": true},
+    {"id": "vaso-sanitario", "nome": "Vaso sanitário", "categoria": "banheiro", "arquivo": "banheiro/vaso-sanitario.svg", "largura": 0.38, "altura": 0.65, "palavras": ["privada", "sanita"], "proporcional": true},
+    {"id": "lavatorio", "nome": "Lavatório", "categoria": "banheiro", "arquivo": "banheiro/lavatorio.svg", "largura": 0.5, "altura": 0.42, "palavras": ["pia"]},
+    {"id": "box-de-banho", "nome": "Box de banho", "categoria": "banheiro", "arquivo": "banheiro/box-de-banho.svg", "largura": 0.9, "altura": 0.9, "palavras": ["chuveiro"]},
+    {"id": "banheira", "nome": "Banheira", "categoria": "banheiro", "arquivo": "banheiro/banheira.svg", "largura": 1.5, "altura": 0.75},
+    {"id": "maquina-de-lavar", "nome": "Máquina de lavar", "categoria": "outros", "arquivo": "outros/maquina-de-lavar.svg", "largura": 0.6, "altura": 0.6, "palavras": ["lavadora", "roupa"]},
+    {"id": "tanque", "nome": "Tanque", "categoria": "outros", "arquivo": "outros/tanque.svg", "largura": 0.55, "altura": 0.55, "palavras": ["lavanderia", "roupa"]},
+    {"id": "escada", "nome": "Escada", "categoria": "outros", "arquivo": "outros/escada.svg", "largura": 0.9, "altura": 2.5, "palavras": ["degrau"]},
+    {"id": "pilar", "nome": "Pilar", "categoria": "outros", "arquivo": "outros/pilar.svg", "largura": 0.3, "altura": 0.3, "palavras": ["coluna"]},
+    {"id": "rede", "nome": "Rede de dormir", "categoria": "outros", "arquivo": "outros/rede.svg", "largura": 2.4, "altura": 0.8},
+    {"id": "tambor", "nome": "Tambor", "categoria": "outros", "arquivo": "outros/tambor.svg", "largura": 0.58, "altura": 0.58, "palavras": ["tonel", "barril"], "proporcional": true},
+    {"id": "vaso-de-planta", "nome": "Vaso de planta", "categoria": "outros", "arquivo": "outros/vaso-de-planta.svg", "largura": 0.5, "altura": 0.5, "palavras": ["folhagem"], "proporcional": true},
+    {"id": "cadaver-em-decubito-dorsal", "nome": "Cadáver, dorsal", "categoria": "vestigios", "arquivo": "vestigios/cadaver-em-decubito-dorsal.svg", "largura": 0.7, "altura": 1.71, "vestigio": true, "descricao": "Cadáver em decúbito dorsal", "minimoMm": 10, "proporcional": true, "palavras": ["corpo", "vítima", "costas"]},
+    {"id": "cadaver-em-decubito-ventral", "nome": "Cadáver, ventral", "categoria": "vestigios", "arquivo": "vestigios/cadaver-em-decubito-ventral.svg", "largura": 0.72, "altura": 1.73, "vestigio": true, "descricao": "Cadáver em decúbito ventral", "minimoMm": 10, "proporcional": true, "palavras": ["corpo", "vítima", "bruços"]},
+    {"id": "cadaver-em-decubito-lateral-direito", "nome": "Cadáver, lateral direito", "categoria": "vestigios", "arquivo": "vestigios/cadaver-em-decubito-lateral-direito.svg", "largura": 0.6, "altura": 1.64, "vestigio": true, "descricao": "Cadáver em decúbito lateral direito", "minimoMm": 10, "proporcional": true, "espelhavel": false, "palavras": ["corpo", "vítima", "lado"]},
+    {"id": "cadaver-em-decubito-lateral-esquerdo", "nome": "Cadáver, lateral esquerdo", "categoria": "vestigios", "arquivo": "vestigios/cadaver-em-decubito-lateral-esquerdo.svg", "largura": 0.6, "altura": 1.64, "vestigio": true, "descricao": "Cadáver em decúbito lateral esquerdo", "minimoMm": 10, "proporcional": true, "espelhavel": false, "palavras": ["corpo", "vítima", "lado"]},
+    {"id": "mancha", "nome": "Mancha", "categoria": "vestigios", "arquivo": "vestigios/mancha.svg", "largura": 0.55, "altura": 0.39, "vestigio": true, "minimoMm": 5},
+    {"id": "manchas-esparsas", "nome": "Manchas esparsas", "categoria": "vestigios", "arquivo": "vestigios/manchas-esparsas.svg", "largura": 0.48, "altura": 0.38, "vestigio": true, "minimoMm": 6, "palavras": ["gotas", "pingos"]},
+    {"id": "estojo", "nome": "Estojo", "categoria": "vestigios", "arquivo": "vestigios/estojo.svg", "largura": 0.021, "altura": 0.011, "vestigio": true, "minimoMm": 4, "proporcional": true, "palavras": ["cápsula", "munição"]},
+    {"id": "projetil", "nome": "Projétil", "categoria": "vestigios", "arquivo": "vestigios/projetil.svg", "largura": 0.017, "altura": 0.011, "vestigio": true, "minimoMm": 3.6, "proporcional": true, "palavras": ["bala", "munição"]},
+    {"id": "cartucho", "nome": "Cartucho", "categoria": "vestigios", "arquivo": "vestigios/cartucho.svg", "largura": 0.031, "altura": 0.011, "vestigio": true, "minimoMm": 5, "proporcional": true, "palavras": ["munição", "bala"]},
+    {"id": "pistola", "nome": "Pistola", "categoria": "vestigios", "arquivo": "vestigios/pistola.svg", "largura": 0.19, "altura": 0.134, "vestigio": true, "minimoMm": 8, "proporcional": true, "palavras": ["arma de fogo"]},
+    {"id": "revolver", "nome": "Revólver", "categoria": "vestigios", "arquivo": "vestigios/revolver.svg", "largura": 0.24, "altura": 0.134, "vestigio": true, "minimoMm": 8.5, "proporcional": true, "palavras": ["arma de fogo"]},
+    {"id": "arma-longa", "nome": "Arma longa", "categoria": "vestigios", "arquivo": "vestigios/arma-longa.svg", "largura": 1.04, "altura": 0.2, "vestigio": true, "descricao": "Arma de fogo longa", "minimoMm": 17, "proporcional": true, "palavras": ["espingarda", "fuzil", "carabina", "arma de fogo"]},
+    {"id": "faca", "nome": "Faca", "categoria": "vestigios", "arquivo": "vestigios/faca.svg", "largura": 0.31, "altura": 0.05, "vestigio": true, "minimoMm": 10, "proporcional": true, "palavras": ["arma branca", "peixeira"]},
+    {"id": "marca-de-impacto", "nome": "Marca de impacto", "categoria": "vestigios", "arquivo": "vestigios/marca-de-impacto.svg", "largura": 0.1, "altura": 0.1, "vestigio": true, "minimoMm": 4.5, "proporcional": true, "palavras": ["perfuração", "orifício", "tiro"]},
+    {"id": "pegada", "nome": "Pegada", "categoria": "vestigios", "arquivo": "vestigios/pegada.svg", "largura": 0.112, "altura": 0.3, "vestigio": true, "minimoMm": 8, "proporcional": true, "palavras": ["calçado", "sola", "pé"]},
+    {"id": "fragmentos", "nome": "Fragmentos", "categoria": "vestigios", "arquivo": "vestigios/fragmentos.svg", "largura": 0.28, "altura": 0.22, "vestigio": true, "minimoMm": 6.5, "palavras": ["vidro", "cacos", "pedaços"]},
+    {"id": "telefone-celular", "nome": "Telefone celular", "categoria": "vestigios", "arquivo": "vestigios/telefone-celular.svg", "largura": 0.076, "altura": 0.16, "vestigio": true, "minimoMm": 6, "proporcional": true, "palavras": ["aparelho", "smartphone"]}
+  ],
+  "bases": [
+    {
+      "id": "quarto",
+      "nome": "Quarto",
+      "titulo": "Planta baixa do quarto",
+      "largura": 3,
+      "comprimento": 3.5,
+      "categoria": "quarto",
+      "aberturas": [
+        {"simbolo": "porta", "parede": "sul", "pos": 0.2},
+        {"simbolo": "janela", "parede": "norte", "pos": 0.5}
+      ],
+      "moveis": [
+        {"simbolo": "cama-de-casal", "parede": "oeste", "pos": 0.42},
+        {"simbolo": "criado-mudo", "parede": "oeste", "pos": 0.1},
+        {"simbolo": "guarda-roupa", "parede": "leste", "pos": 0.4}
+      ]
+    },
+    {
+      "id": "sala",
+      "nome": "Sala",
+      "titulo": "Planta baixa da sala",
+      "largura": 4,
+      "comprimento": 5,
+      "categoria": "sala",
+      "aberturas": [
+        {"simbolo": "porta", "parede": "sul", "pos": 0.2, "largura": 0.9},
+        {"simbolo": "janela", "parede": "norte", "pos": 0.5, "largura": 2},
+        {"simbolo": "vao-livre", "parede": "leste", "pos": 0.85}
+      ],
+      "moveis": [
+        {"simbolo": "sofa-de-3-lugares", "parede": "oeste", "pos": 0.4},
+        {"simbolo": "rack-com-tv", "parede": "leste", "pos": 0.4}
+      ]
+    },
+    {
+      "id": "cozinha",
+      "nome": "Cozinha",
+      "titulo": "Planta baixa da cozinha",
+      "largura": 2.8,
+      "comprimento": 3.5,
+      "categoria": "cozinha",
+      "aberturas": [
+        {"simbolo": "porta", "parede": "sul", "pos": 0.2},
+        {"simbolo": "janela", "parede": "norte", "pos": 0.5}
+      ],
+      "moveis": [
+        {"simbolo": "geladeira", "parede": "norte", "pos": 0},
+        {"simbolo": "pia-de-cozinha", "parede": "norte", "pos": 0.5},
+        {"simbolo": "fogao", "parede": "norte", "pos": 1}
+      ]
+    },
+    {
+      "id": "banheiro",
+      "nome": "Banheiro",
+      "titulo": "Planta baixa do banheiro",
+      "largura": 1.5,
+      "comprimento": 2.6,
+      "categoria": "banheiro",
+      "aberturas": [
+        {"simbolo": "porta", "parede": "sul", "pos": 0.7, "largura": 0.7, "espelhar": true},
+        {"simbolo": "basculante", "parede": "norte", "pos": 0.5}
+      ],
+      "moveis": [
+        {"simbolo": "box-de-banho", "parede": "norte", "pos": 0},
+        {"simbolo": "vaso-sanitario", "parede": "oeste", "pos": 0.5},
+        {"simbolo": "lavatorio", "parede": "oeste", "pos": 0.8}
+      ]
+    },
+    {
+      "id": "so-paredes",
+      "nome": "Só paredes",
+      "titulo": "Planta baixa do local",
+      "largura": 4,
+      "comprimento": 3
+    }
+  ]
+}
