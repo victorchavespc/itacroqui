@@ -7,13 +7,15 @@ export type BaseDoCroqui = (typeof COM_BASE)[number];
 
 export type Rota =
   | { tela: 'inicio' }
+  | { tela: 'ajuda' }
   | { tela: 'novo'; passo: 'tipo' | BaseDoCroqui }
-  | { tela: 'editor' | 'exportar'; id: string };
+  | { tela: 'editor' | 'exportar' | 'vista3d'; id: string };
 
 export function lerRota(hash: string): Rota {
   const partes = hash.replace(/^#?\/?/, '').split('/').filter(Boolean);
   if (partes[0] === 'novo') return { tela: 'novo', passo: COM_BASE.find((b) => b === partes[1]) ?? 'tipo' };
-  if (partes[0] === 'croqui' && partes[1]) return { tela: partes[2] === 'exportar' ? 'exportar' : 'editor', id: partes[1] };
+  if (partes[0] === 'ajuda') return { tela: 'ajuda' };
+  if (partes[0] === 'croqui' && partes[1]) return { tela: partes[2] === 'exportar' ? 'exportar' : partes[2] === '3d' ? 'vista3d' : 'editor', id: partes[1] };
   return { tela: 'inicio' };
 }
 

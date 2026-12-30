@@ -4,8 +4,8 @@ import { VERSAO_DO_FORMATO } from './tipos.ts';
 export class ArquivoInvalido extends Error {}
 
 /**
- * Leva um croqui gravado por uma versão anterior até o formato atual. Da 1 para a 2 só entraram campos novos, que o
- * esquema completa.
+ * Leva um croqui gravado por uma versão anterior até o formato atual. Até aqui só entraram campos novos, que o esquema
+ * completa com o valor de antes.
  */
 export function migrar(dados: unknown): unknown {
   const versao = typeof dados === 'object' && dados !== null && 'versao' in dados ? Number(dados.versao) : NaN;

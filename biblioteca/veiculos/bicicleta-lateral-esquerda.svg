@@ -7,7 +7,7 @@
   <circle fill="none" stroke-width="0.63" cx="140" cy="70" r="30"/>
   <path fill="none" stroke-width="0.45" d="M140 70L169.4 76.0M140 70L162.5 89.9M140 70L149.5 98.4M140 70L134.0 99.4M140 70L120.1 92.5M140 70L111.6 79.5M140 70L110.6 64.0M140 70L117.5 50.1M140 70L130.5 41.6M140 70L146.0 40.6M140 70L159.9 47.5M140 70L168.4 60.5"/>
   <circle stroke-width="0.9" cx="140" cy="70" r="2.4"/>
-  <path fill="none" stroke-width="1.7" d="M35 70L52 24M55 32L90 74L140 70L112 30L90 74M52 24L55 32M56 34H113"/>
+  <path data-pintura="sim" fill="none" stroke-width="1.7" d="M35 70L52 24M55 32L90 74L140 70L112 30L90 74M52 24L55 32M56 34H113"/>
   <path fill="none" stroke-width="1.7" d="M112 30L108 16"/>
   <path stroke-width="0.9" d="M96 12Q108 9 122 11Q121 17 108 17Q100 17 96 12Z"/>
   <path fill="none" stroke-width="1.7" d="M52 24L49 12M49 12L60 8L66 11"/>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 560" fill="#fff" stroke="#15181b" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+  <path data-pintura="sim" d="M12 104L3 100Q0 110 4 119L12 120Z"/>
+  <g transform="translate(220 0) scale(-1 1)">
+    <path data-pintura="sim" d="M12 104L3 100Q0 110 4 119L12 120Z"/>
+  </g>
+  <path data-pintura="sim" d="M40 8Q110 -2 180 8Q203 12 207 52L209 140V520Q208 548 196 552Q110 558 24 552Q12 548 11 520V140L13 52Q17 12 40 8Z"/>
+  <path fill="#e6e7e6" stroke-width="1.9" d="M30 104Q110 74 190 104L178 146Q110 130 42 146Z"/>
+  <path fill="#e6e7e6" stroke-width="1.9" d="M22 112L38 150V200H20Z"/>
+  <path stroke-width="1.9" data-real="#eef4f7" d="M18 44Q20 18 42 14L48 24Q31 29 26 50Z"/>
+  <path fill="#e6e7e6" stroke-width="1.9" data-real="#b3261e" d="M15 528H30V546L22 546Q16 542 15 528Z"/>
+  <g transform="translate(220 0) scale(-1 1)">
+    <path fill="#e6e7e6" stroke-width="1.9" d="M22 112L38 150V200H20Z"/>
+    <path stroke-width="1.9" data-real="#eef4f7" d="M18 44Q20 18 42 14L48 24Q31 29 26 50Z"/>
+    <path fill="#e6e7e6" stroke-width="1.9" data-real="#b3261e" d="M15 528H30V546L22 546Q16 542 15 528Z"/>
+  </g>
+  <path fill="none" stroke-width="1.9" d="M22 208H198V536H22Z"/>
+  <rect stroke-width="1.9" data-real="#5a6167" x="48" y="166" width="124" height="17" rx="4"/>
+  <rect fill="#33383d" stroke-width="1.9" data-real="#c62828" x="51" y="169" width="44.64" height="11" rx="2"/>
+  <rect fill="#e6e7e6" stroke-width="1.9" data-real="#1f5fbf" x="124.36" y="169" width="44.64" height="11" rx="2"/>
+  <path fill="#e6e7e6" stroke-width="1.9" data-real="#b3261e" d="M94 300H126V334H160V366H126V400H94V366H60V334H94Z"/>
+  <rect stroke-width="1.9" x="76" y="446" width="68" height="50" rx="6"/>
+  <path fill="none" stroke-width="1.52" d="M88 456V486M99 456V486M110 456V486M121 456V486M132 456V486"/>
+</svg>

@@ -21,8 +21,8 @@
     <path fill="#e6e7e6" d="M72 50H116L122 88Q110 98 84 95L72 78Z"/>
     <path fill="none" stroke-width="1.1" d="M78 60H110M79 67H112M80 74H113"/>
     <circle stroke-width="1.1" cx="98" cy="85" r="8"/>
-    <path d="M60 36Q76 26 98 30Q112 34 116 44L108 54H76Q64 50 60 36Z"/>
-    <path d="M110 42Q134 48 152 38Q166 32 181 34L178 41Q164 47 146 56Q126 60 106 53Z"/>
+    <path data-pintura="sim" d="M60 36Q76 26 98 30Q112 34 116 44L108 54H76Q64 50 60 36Z"/>
+    <path data-pintura="sim" d="M110 42Q134 48 152 38Q166 32 181 34L178 41Q164 47 146 56Q126 60 106 53Z"/>
     <path stroke-width="1.1" d="M180 39L190 50L186 53L172 44Z"/>
     <path d="M46 34Q40 30 44 24L57 24Q61 30 58 37Z"/>
     <path fill="none" d="M54 25L62 12L79 15M58 14L55 3"/>

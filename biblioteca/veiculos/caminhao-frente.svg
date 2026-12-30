@@ -8,7 +8,7 @@
     <path d="M32 92L8 88V148L30 146Z"/>
   </g>
   <rect x="14" y="6" width="242" height="120" rx="3"/>
-  <path d="M40 62H230Q240 62 243 74L252 170V262Q252 268 246 268H24Q18 268 18 262V170L27 74Q30 62 40 62Z"/>
+  <path data-pintura="sim" d="M40 62H230Q240 62 243 74L252 170V262Q252 268 246 268H24Q18 268 18 262V170L27 74Q30 62 40 62Z"/>
   <path fill="#e6e7e6" stroke-width="2.6" d="M44 78H226L236 156H34Z"/>
   <path fill="none" stroke-width="2.6" d="M135 78V156"/>
   <path fill="#e6e7e6" stroke-width="2.6" d="M66 176H204L198 214H72Z"/>

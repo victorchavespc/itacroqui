@@ -1,8 +1,9 @@
 // Descobre o que está embaixo do dedo ou do mouse. O dedo é grosso: o que é pequeno ganha uma folga e tem
 // preferência sobre o que é grande.
 import { cantosDoObjeto } from '../dominio/caixas.ts';
-import { cantosGirados, dentroDoPoligono, distancia, distanciaAoSegmento, type Ponto, projetar, soma, sub, vezes } from '../dominio/geometria.ts';
-import { type Ambiente, caixaDaLetra, centroDoMarcador, desenhoDaCota, desenhoDaCotaDaParede, MARCADOR_MM, medidasDoTexto, NORTE_MM } from '../dominio/papel.ts';
+import { cantosDaCaixa, cantosGirados, dentroDoPoligono, distancia, distanciaAoSegmento, type Ponto, projetar, soma, sub, vezes } from '../dominio/geometria.ts';
+import { caminhoDaLinha, larguraDaLinha } from '../dominio/linhas.ts';
+import { type Ambiente, caixaDaEtiqueta, caixaDaLetra, centroDoMarcador, desenhoDaCota, desenhoDaCotaDaParede, MARCADOR_MM, medidasDoTexto, NORTE_MM } from '../dominio/papel.ts';
 import { corpoDaParede, paraFora, pontoNaParede } from '../dominio/paredes.ts';
 import { medidasMostradas } from '../dominio/caixas.ts';
 import { desenhoDaVia } from '../dominio/vias.ts';
@@ -34,8 +35,10 @@ export function ateOElemento(croqui: Croqui, e: Elemento, p: Ponto, amb: Ambient
       const [a, b] = [pontoNaParede(w, e.posicao - e.largura / 2), pontoNaParede(w, e.posicao + e.largura / 2)];
       return ateOPoligono(p, [a, b, soma(b, fora), soma(a, fora)]);
     }
-    case 'simbolo':
-      return ateOPoligono(p, cantosDoObjeto(e, amb));
+    case 'simbolo': {
+      const c = caixaDaEtiqueta(e, amb);
+      return Math.min(ateOPoligono(p, cantosDoObjeto(e, amb)), c ? ateOPoligono(p, cantosDaCaixa(c)) : Infinity);
+    }
     case 'vestigio': {
       const doNumero = Math.max(0, distancia(p, centroDoMarcador(e, mm)) - MARCADOR_MM * mm);
       return e.simbolo === null ? Math.min(doNumero, distancia(p, e)) : Math.min(doNumero, ateOPoligono(p, cantosDoObjeto(e, amb)));
@@ -45,7 +48,7 @@ export function ateOElemento(croqui: Croqui, e: Elemento, p: Ponto, amb: Ambient
       return Math.min(ateALinha(p, [d.p, d.q]), Math.max(0, distancia(p, d.texto) - 3 * mm));
     }
     case 'linha':
-      return ateALinha(p, e.pontos);
+      return Math.max(0, ateALinha(p, caminhoDaLinha(e)) - (e.estilo === 'traco' ? 0 : larguraDaLinha(e, mm) / 2));
     case 'forma': {
       const cantos = cantosGirados(e, e.largura, e.altura, e.giro);
       // Forma sem fundo é só o contorno: o que está dentro continua podendo ser tocado.

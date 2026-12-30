@@ -1,5 +1,6 @@
 // Guardar, abrir, listar e apagar croquis.
 import { novoId } from '../dominio/croqui.ts';
+import { textoDaBusca } from '../dominio/dados.ts';
 import { migrar } from '../dominio/formato.ts';
 import { type Croqui, doTipo, esquemaCroqui, MAIOR_TITULO } from '../dominio/tipos.ts';
 import { banco, type FotoGuardada, type Resumo } from './banco.ts';
@@ -19,6 +20,7 @@ export async function salvarCroqui(croqui: Croqui, miniatura: string | null): Pr
       alteradoEm: croqui.alteradoEm,
       miniatura: miniatura ?? anterior?.miniatura ?? null,
       backupEm: anterior?.backupEm ?? null,
+      busca: textoDaBusca(croqui.titulo, croqui.dados),
     }),
     tx.done,
   ]);

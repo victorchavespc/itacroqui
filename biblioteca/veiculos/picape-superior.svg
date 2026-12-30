@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 205 530" fill="#fff" stroke="#15181b" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+  <path data-pintura="sim" d="M12 150L3 146Q0 156 4 165L12 166Z"/>
+  <g transform="translate(205 0) scale(-1 1)">
+    <path data-pintura="sim" d="M12 150L3 146Q0 156 4 165L12 166Z"/>
+  </g>
+  <path data-pintura="sim" d="M36.7 6Q102.5 -2 168.3 6Q190.5 10 192.8 40L195.0 159L193.9 381.6L191.7 496Q188.3 522 166.0 525Q102.5 530 39.0 525Q16.7 522 13.3 496L11.1 381.6L10.0 159L12.2 40Q14.5 10 36.7 6Z"/>
+  <path fill="#e6e7e6" stroke-width="1.6" d="M27 150Q102.5 122 178 150L164 194Q102.5 181 41 194Z"/>
+  <path fill="#e6e7e6" stroke-width="1.6" d="M38 326Q102.5 339 167 326L177 340Q102.5 357 28 340Z"/>
+  <path fill="#e6e7e6" stroke-width="1.6" d="M20 160L35 198L33 250L18 250Z"/>
+  <path fill="#e6e7e6" stroke-width="1.6" d="M18 256L33 256L33 312L22 330L18 312Z"/>
+  <path fill="none" stroke-width="1.6" d="M40 140Q36 84 46 22"/>
+  <g transform="translate(205 0) scale(-1 1)">
+    <path fill="#e6e7e6" stroke-width="1.6" d="M20 160L35 198L33 250L18 250Z"/>
+    <path fill="#e6e7e6" stroke-width="1.6" d="M18 256L33 256L33 312L22 330L18 312Z"/>
+    <path fill="none" stroke-width="1.6" d="M40 140Q36 84 46 22"/>
+  </g>
+  <path stroke-width="1.6" data-real="#eef4f7" d="M16.5323 42Q18.7366 17 39.6774 11L46.2903 21Q29.7581 27 24.2473 47Z"/>
+  <path fill="#e6e7e6" stroke-width="1.6" data-real="#b3261e" d="M17.6344 492Q19.8387 513 39.6774 520L45.1882 510Q30.8602 505 25.3495 488Z"/>
+  <g transform="translate(205 0) scale(-1 1)">
+    <path stroke-width="1.6" data-real="#eef4f7" d="M16.5323 42Q18.7366 17 39.6774 11L46.2903 21Q29.7581 27 24.2473 47Z"/>
+    <path fill="#e6e7e6" stroke-width="1.6" data-real="#b3261e" d="M17.6344 492Q19.8387 513 39.6774 520L45.1882 510Q30.8602 505 25.3495 488Z"/>
+  </g>
+  <rect fill="#e6e7e6" stroke-width="2.4" data-real="#4a5157" x="24" y="356" width="157" height="160" rx="6"/>
+  <path fill="none" stroke-width="1.28" d="M40 366V506M60 366V506M81 366V506M102.5 366V506M124 366V506M145 366V506M165 366V506"/>
+  <path fill="none" stroke-width="1.6" d="M24 420H13"/>
+  <g transform="translate(205 0) scale(-1 1)">
+    <path fill="none" stroke-width="1.6" d="M24 420H13"/>
+  </g>
+</svg>

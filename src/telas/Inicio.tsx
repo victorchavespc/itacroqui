@@ -1,5 +1,5 @@
 // Lista dos croquis guardados neste aparelho.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type DragEvent, useCallback, useEffect, useRef, useState } from 'react';
 import type { Resumo } from '../armazenamento/banco.ts';
 import { apagarCroqui, duplicarCroqui, listarCroquis, semBackup } from '../armazenamento/croquis.ts';
 import { avisar } from '../comum/avisos.ts';
@@ -8,6 +8,7 @@ import { Icone } from '../comum/Icone.tsx';
 import { dispensar, instalarAgora, useInstalar } from '../comum/instalar.ts';
 import { ir } from '../comum/rota.ts';
 import { ehIphone, instalado } from '../comum/tela.ts';
+import { combina } from '../dominio/dados.ts';
 import type { TipoDeCroqui } from '../dominio/tipos.ts';
 import { salvarAgora } from '../editor/salvamento.ts';
 import { abrirArquivo, salvarBackup } from './arquivos.ts';
@@ -31,6 +32,9 @@ export function quando(iso: string, agora = new Date()): string {
   if (dias === 1) return `ontem às ${hora}`;
   return d.toLocaleDateString('pt-BR');
 }
+
+/** Com poucos croquis a lista inteira cabe na tela e a busca só atrapalha. */
+const MUITOS = 4;
 
 function Instalar({ jaTem }: { jaTem: boolean }) {
   const { convite, dispensado } = useInstalar();
@@ -101,6 +105,9 @@ function MenuDoCroqui({ r, aoFechar, aoMudar }: { r: Resumo; aoFechar: () => voi
         <button onClick={() => ir(`/croqui/${r.id}/exportar`)}>
           <Icone nome="exportar" /> Exportar
         </button>
+        <button onClick={() => ir(`/croqui/${r.id}/3d`)}>
+          <Icone nome="cubo" /> Ver em 3D
+        </button>
         <button onClick={fazer(() => duplicarCroqui(r.id))}>
           <Icone nome="duplicar" /> Duplicar
         </button>
@@ -118,6 +125,8 @@ function MenuDoCroqui({ r, aoFechar, aoMudar }: { r: Resumo; aoFechar: () => voi
 export function Inicio() {
   const [croquis, setCroquis] = useState<Resumo[] | null>(null);
   const [menu, setMenu] = useState<Resumo | null>(null);
+  const [busca, setBusca] = useState('');
+  const [soltando, setSoltando] = useState(false);
   const arquivo = useRef<HTMLInputElement>(null);
 
   const atualizar = useCallback(() => {
@@ -138,8 +147,26 @@ export function Inicio() {
   };
 
   const pendentes = croquis?.filter(semBackup) ?? [];
+  const achados = croquis?.filter((r) => combina(r.busca ?? r.titulo, busca)) ?? [];
+  const guardar = (quais: readonly Resumo[]) =>
+    void salvarBackup(quais.map((r) => r.id)).then(atualizar, () => avisar({ texto: 'Não consegui salvar o arquivo.', erro: true }));
+  const temArquivo = (e: DragEvent) => e.dataTransfer.types.includes('Files');
   return (
-    <div className="tela inicio">
+    <div
+      className={soltando ? 'tela inicio soltando' : 'tela inicio'}
+      onDragOver={(e) => {
+        if (!temArquivo(e)) return;
+        e.preventDefault();
+        setSoltando(true);
+      }}
+      onDragLeave={(e) => e.relatedTarget === null && setSoltando(false)}
+      onDrop={(e) => {
+        if (!temArquivo(e)) return;
+        e.preventDefault();
+        setSoltando(false);
+        void abrir(e.dataTransfer.files[0]);
+      }}
+    >
       <div className="coluna">
         <header className="marca">
           <h1>itacroqui</h1>
@@ -172,9 +199,7 @@ export function Inicio() {
               </p>
               <button
                 className="secundario"
-                onClick={() =>
-                  void salvarBackup(pendentes.map((r) => r.id)).then(atualizar, () => avisar({ texto: 'Não consegui salvar o arquivo.', erro: true }))
-                }
+                onClick={() => guardar(pendentes)}
               >
                 Salvar backup
               </button>
@@ -184,8 +209,15 @@ export function Inicio() {
         {croquis && croquis.length > 0 && (
           <section>
             <h2>Meus croquis</h2>
+            {croquis.length > MUITOS && (
+              <label className="busca">
+                <Icone nome="busca" tamanho={20} />
+                <input type="search" value={busca} placeholder="Buscar croqui" aria-label="Buscar croqui" onChange={(e) => setBusca(e.target.value)} />
+              </label>
+            )}
+            {achados.length === 0 && <p className="nota">Nenhum croqui com “{busca.trim()}”.</p>}
             <ul className="croquis">
-              {croquis.map((r) => (
+              {achados.map((r) => (
                 <li key={r.id}>
                   <button className="abrir" onClick={() => ir(`/croqui/${r.id}`)}>
                     <span className="miniatura">{r.miniatura && <img src={r.miniatura} alt="" />}</span>
@@ -202,9 +234,19 @@ export function Inicio() {
             </ul>
           </section>
         )}
+        {croquis && croquis.length > 1 && (
+          <button className="secundario" onClick={() => guardar(croquis)}>
+            <Icone nome="salvar" /> Backup de todos ({croquis.length})
+          </button>
+        )}
         {croquis && <Instalar jaTem={croquis.length > 0} />}
         {croquis?.length === 0 && <p className="nota">Escolha um cômodo pronto, digite as medidas e coloque os vestígios. O croqui sai pronto para o Word.</p>}
-        <footer>Versão {__VERSAO__}</footer>
+        <footer>
+          <button className="discreto" onClick={() => ir('/ajuda')}>
+            <Icone nome="ajuda" tamanho={20} /> Ajuda e aparência
+          </button>
+          Versão {__VERSAO__}
+        </footer>
       </div>
       {menu && <MenuDoCroqui r={menu} aoFechar={() => setMenu(null)} aoMudar={atualizar} />}
     </div>

@@ -8,8 +8,11 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import { esperarConvite } from './comum/instalar.ts';
 import { acompanharTela, confirmarAoTocarFora } from './comum/tela.ts';
+import { ligarTema } from './comum/tema.ts';
 import { carregarFontes } from './desenho/ambiente.ts';
+import { ligarUsoSemInternet } from './semInternet/ligar.ts';
 
+ligarTema();
 esperarConvite();
 acompanharTela();
 confirmarAoTocarFora();
@@ -21,3 +24,4 @@ void carregarFontes().then(() =>
     </StrictMode>,
   ),
 );
+ligarUsoSemInternet();

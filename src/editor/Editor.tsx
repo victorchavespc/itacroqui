@@ -1,18 +1,19 @@
 // Tela do editor.
 import { useEffect } from 'react';
+import { avisar } from '../comum/avisos.ts';
 import { CampoMedida } from '../comum/campos.tsx';
 import { Icone } from '../comum/Icone.tsx';
 import { ir, voltar } from '../comum/rota.ts';
 import { useTelaLarga } from '../comum/tela.ts';
 import { achar, definirMedidaDaParede, trocar } from '../dominio/croqui.ts';
 import type { Croqui, Parede } from '../dominio/tipos.ts';
-import { abrirPainel, duplicar, empurrar, excluir, pronto } from './acoes.ts';
+import { abrirPainel, colocarTexto, duplicar, empurrar, excluir, mudarGrade, pronto, usarFerramenta } from './acoes.ts';
 import { Ajuda } from './Ajuda.tsx';
 import { Barra } from './Barra.tsx';
-import { croquiAtual, desfazer, gravar, ler, mudar, refazer, useEditor } from './estado.ts';
+import { croquiAtual, desfazer, gravar, ler, mudar, refazer, useEditor, verTudo } from './estado.ts';
 import { Gaveta, Lado } from './Painel.tsx';
 import { Palco } from './Palco.tsx';
-import { useSalvamento } from './salvamento.ts';
+import { salvarAgora, useSalvamento } from './salvamento.ts';
 
 /** "Croqui 01: Planta baixa" vira "Croqui 01" onde não cabe tudo. */
 export const tituloCurto = (titulo: string): string => titulo.split(':')[0]!.trim() || 'Croqui';
@@ -81,6 +82,17 @@ function UltimaParede() {
   );
 }
 
+const DE_UMA_LETRA: Record<string, () => void> = {
+  v: pronto,
+  m: () => usarFerramenta('medida'),
+  t: () => colocarTexto(),
+  p: () => usarFerramenta('parede'),
+  l: () => usarFerramenta('linha'),
+  s: () => abrirPainel('simbolos'),
+  g: () => mudarGrade({ mostrar: !croquiAtual().grade.mostrar }),
+  '0': () => verTudo(),
+};
+
 function atalhos(e: KeyboardEvent): void {
   if ((e.target as Element).closest('input, textarea, select')) return;
   const comando = e.ctrlKey || e.metaKey;
@@ -90,6 +102,8 @@ function atalhos(e: KeyboardEvent): void {
   if (comando && tecla === 'z') (e.shiftKey ? refazer : desfazer)();
   else if (comando && tecla === 'y') refazer();
   else if (comando && tecla === 'd' && selecao.length > 0) duplicar();
+  else if (comando && tecla === 's') void salvarAgora().then(() => useSalvamento.getState().situacao === 'salvo' && avisar({ texto: 'Salvo neste aparelho.' }));
+  else if (!comando && !e.altKey && DE_UMA_LETRA[tecla]) DE_UMA_LETRA[tecla]();
   else if ((e.key === 'Delete' || e.key === 'Backspace') && selecao.length > 0) excluir();
   else if (e.key === 'Escape') {
     if (ler().inicio) mudar({ inicio: null });

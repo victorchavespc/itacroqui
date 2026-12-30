@@ -1,0 +1,182 @@
+{
+ "versao": 2,
+ "id": "exemplo-da-fase-2",
+ "titulo": "Croqui 01: Cruzamento de vias",
+ "tipo": "via",
+ "criadoEm": "2026-12-30T12:00:00.000Z",
+ "alteradoEm": "2026-12-30T12:10:00.000Z",
+ "emEscala": true,
+ "folha": {
+  "x": -21.967175498536694,
+  "y": -18.967175500225853,
+  "largura": 49.70437349736617,
+  "altura": 34.83108950637708
+ },
+ "numeracaoTravada": false,
+ "camadas": {
+  "base": {
+   "visivel": true,
+   "travada": false
+  },
+  "paredes": {
+   "visivel": true,
+   "travada": false
+  },
+  "objetos": {
+   "visivel": true,
+   "travada": false
+  },
+  "desenhos": {
+   "visivel": true,
+   "travada": false
+  },
+  "vestigios": {
+   "visivel": true,
+   "travada": false
+  },
+  "medidas": {
+   "visivel": true,
+   "travada": false
+  }
+ },
+ "elementos": [
+  {
+   "id": "via-do-exemplo",
+   "travado": false,
+   "tipo": "via",
+   "forma": "cruzamento",
+   "x": 0,
+   "y": 0,
+   "giro": 0,
+   "bracos": [
+    17,
+    17,
+    14,
+    14
+   ],
+   "largura": 8.2,
+   "transversal": 7,
+   "canteiro": 0,
+   "raio": 30,
+   "ilha": 10,
+   "anel": 6,
+   "beira": "calcada",
+   "margem": 2,
+   "angulo": 90,
+   "esquina": 4,
+   "faixas": 2,
+   "maoUnica": false,
+   "divisoria": "tracejada",
+   "medidas": {
+    "largura": {
+     "tipo": "aferida",
+     "valor": 8.2,
+     "casas": 2
+    },
+    "transversal": {
+     "tipo": "aferida",
+     "valor": 7,
+     "casas": 2
+    },
+    "margem": {
+     "tipo": "aferida",
+     "valor": 2,
+     "casas": 2
+    }
+   },
+   "mostrarMedidas": true
+  },
+  {
+   "id": "carro-do-exemplo",
+   "travado": false,
+   "tipo": "simbolo",
+   "simbolo": "carro-superior",
+   "x": -8,
+   "y": 2,
+   "giro": 90,
+   "largura": 1.86,
+   "altura": 4.1,
+   "espelhar": false
+  },
+  {
+   "id": "ponto-A",
+   "travado": false,
+   "tipo": "referencia",
+   "letra": "A",
+   "descricao": "Meio-fio, esquina noroeste",
+   "x": -6.5,
+   "y": -7.1,
+   "marcadorMm": {
+    "dx": -4,
+    "dy": -4
+   }
+  },
+  {
+   "id": "ponto-B",
+   "travado": false,
+   "tipo": "referencia",
+   "letra": "B",
+   "descricao": "Poste",
+   "x": 6.5,
+   "y": -7.1,
+   "marcadorMm": {
+    "dx": -4,
+    "dy": -4
+   }
+  },
+  {
+   "id": "vestigio-do-exemplo",
+   "travado": false,
+   "tipo": "vestigio",
+   "numero": 1,
+   "descricao": "Fragmentos",
+   "simbolo": "fragmentos",
+   "x": 1.033846153846154,
+   "y": -12.380261558879209,
+   "giro": 0,
+   "largura": 0.28,
+   "altura": 0.22,
+   "espelhar": false,
+   "marcadorMm": {
+    "dx": 6,
+    "dy": 0
+   },
+   "medir": "centro",
+   "amarracao": {
+    "tipo": "triangulacao",
+    "refs": [
+     "ponto-A",
+     "ponto-B"
+    ],
+    "medidas": [
+     {
+      "tipo": "aferida",
+      "valor": 9.2,
+      "casas": 2
+     },
+     {
+      "tipo": "aferida",
+      "valor": 7.6,
+      "casas": 2
+     }
+    ],
+    "posicao": 0,
+    "ponto": "c"
+   }
+  },
+  {
+   "id": "norte",
+   "travado": false,
+   "tipo": "norte",
+   "x": 22,
+   "y": -12,
+   "giro": 40
+  }
+ ],
+ "saida": {
+  "titulo": true,
+  "legenda": true,
+  "pretoBranco": false,
+  "amarracao": true
+ }
+}

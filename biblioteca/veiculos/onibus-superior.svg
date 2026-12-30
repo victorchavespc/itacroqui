@@ -3,7 +3,7 @@
   <g transform="translate(290 0) scale(-1 1)">
     <path d="M20 58L4 40V84L20 88Z"/>
   </g>
-  <path d="M18 44Q20 8 52 6Q145 -2 238 6Q270 8 272 44V1170Q270 1192 246 1194H44Q20 1192 18 1170Z"/>
+  <path data-pintura="sim" d="M18 44Q20 8 52 6Q145 -2 238 6Q270 8 272 44V1170Q270 1192 246 1194H44Q20 1192 18 1170Z"/>
   <path fill="#e6e7e6" stroke-width="2.8" d="M28 40Q145 16 262 40L254 70Q145 50 36 70Z"/>
   <path fill="none" stroke-width="2.8" d="M34 1170H256"/>
   <path fill="none" stroke-width="2.8" d="M34 84H256V1156H34Z"/>

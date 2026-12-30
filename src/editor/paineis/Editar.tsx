@@ -1,11 +1,12 @@
 // Formulário do que está selecionado.
 import type { ReactNode } from 'react';
 import { acharSimbolo, simbolos } from '../../biblioteca/biblioteca.ts';
-import { Campo, CampoGiro, CampoTamanho, CampoTexto, Escolha, Interruptor } from '../../comum/campos.tsx';
+import { Campo, CampoGiro, CampoLista, CampoTamanho, CampoTexto, Escolha, Interruptor } from '../../comum/campos.tsx';
 import { Icone } from '../../comum/Icone.tsx';
 import { amarradosEm, textoDaAmarracao } from '../../dominio/amarracao.ts';
 import { calibracoesDe } from '../../dominio/calibracao.ts';
 import { achar } from '../../dominio/croqui.ts';
+import { comCurva, comMaisUmPonto, comMenosUmPonto, NOME_DO_ESTILO } from '../../dominio/linhas.ts';
 import { comprimento, prenderNaParede } from '../../dominio/paredes.ts';
 import {
   type Abertura,
@@ -14,6 +15,7 @@ import {
   doTipo,
   type Elemento,
   type EspessuraDeLinha,
+  ESTILOS_DE_LINHA,
   type Forma,
   type Imagem,
   type Linha,
@@ -26,10 +28,11 @@ import {
   type Via,
 } from '../../dominio/tipos.ts';
 import { definirNumero } from '../../dominio/vestigios.ts';
-import { abrirAmarracao, alterar, comecarCalibracao, definirPerspectiva, distanciasDoCanto, numerar, ordenar, pronto, tirarNumero, travar, vaoLivre } from '../acoes.ts';
+import { abrirAmarracao, alterar, comecarCalibracao, definirPerspectiva, distanciasDoCanto, mudarLinha, numerar, ordenar, pronto, tirarNumero, travar, vaoLivre } from '../acoes.ts';
 import { croquiVisivel, gravar, useEditor } from '../estado.ts';
 import { telaLarga } from '../vista.ts';
 import { FormMedida } from './FormMedida.tsx';
+import { ComoEsta, CorDoObjeto, EscritoNoObjeto, EtiquetaDoObjeto } from './FormObjeto.tsx';
 import { FormViaNoCroqui } from './FormViaNoCroqui.tsx';
 
 const NOME_DA_VIA: Record<Via['forma'], string> = { reta: 'Via', curva: 'Curva', cruzamento: 'Cruzamento', t: 'Entroncamento', rotatoria: 'Rotatória' };
@@ -46,7 +49,7 @@ export function nomeDoElemento(e: Elemento): string {
     case 'cota':
       return 'Medida';
     case 'linha':
-      return e.livre ? 'Desenho à mão' : e.seta === 'nenhuma' ? 'Linha' : 'Seta';
+      return e.livre ? 'Desenho à mão' : e.estilo !== 'traco' ? NOME_DO_ESTILO[e.estilo] : e.seta === 'nenhuma' ? 'Linha' : 'Seta';
     case 'forma':
       return e.forma === 'retangulo' ? 'Retângulo' : 'Elipse';
     case 'texto':
@@ -83,7 +86,7 @@ function Formulario({ croqui, e }: { croqui: Croqui; e: Elemento }) {
     case 'abertura':
       return <FormAbertura croqui={croqui} e={e} />;
     case 'simbolo':
-      return <FormSimbolo e={e} />;
+      return <FormSimbolo croqui={croqui} e={e} />;
     case 'vestigio':
       return <FormVestigio croqui={croqui} e={e} />;
     case 'cota':
@@ -154,18 +157,7 @@ function FormAbertura({ croqui, e }: { croqui: Croqui; e: Abertura }) {
   };
   return (
     <>
-      <div className="campo">
-        <label htmlFor="tipo-da-abertura">Tipo</label>
-        <div className="entrada">
-          <select id="tipo-da-abertura" value={e.simbolo} onChange={(ev) => alterar(e.id, { simbolo: ev.target.value })}>
-            {DE_PAREDE.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.nome}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <CampoLista rotulo="Tipo" opcoes={DE_PAREDE.map((x) => [x.id, x.nome] as const)} valor={e.simbolo} aoMudar={(simbolo) => alterar(e.id, { simbolo })} />
       <CampoTamanho
         rotulo="Largura do vão"
         valor={e.largura}
@@ -208,9 +200,13 @@ function TamanhoDoSimbolo({ e }: { e: SimboloNoCroqui | Vestigio }) {
   );
 }
 
-function FormSimbolo({ e }: { e: SimboloNoCroqui }) {
+function FormSimbolo({ croqui, e }: { croqui: Croqui; e: SimboloNoCroqui }) {
   return (
     <>
+      <EscritoNoObjeto e={e} />
+      <ComoEsta e={e} />
+      <CorDoObjeto e={e} />
+      <EtiquetaDoObjeto croqui={croqui} e={e} />
       <TamanhoDoSimbolo e={e} />
       <button className="secundario" onClick={() => numerar(e.id)}>
         <Icone nome="vestigio" /> Numerar e pôr na legenda
@@ -254,6 +250,9 @@ function FormVestigio({ croqui, e }: { croqui: Croqui; e: Vestigio }) {
           <Icone nome="amarrar" /> Amarrar a pontos fixos
         </button>
       )}
+      <EscritoNoObjeto e={e} />
+      <ComoEsta e={e} />
+      <CorDoObjeto e={e} />
       {e.simbolo !== null && <TamanhoDoSimbolo e={e} />}
       {e.simbolo !== null && !acharSimbolo(e.simbolo)?.vestigio && (
         <button className="discreto" onClick={() => tirarNumero(e.id)}>
@@ -274,6 +273,8 @@ const CORES: readonly (readonly [Cor, string])[] = [
   ['cinza', 'Cinza'],
   ['vermelho', 'Vermelho'],
   ['azul', 'Azul'],
+  ['verde', 'Verde'],
+  ['laranja', 'Laranja'],
 ];
 const ESPESSURAS: readonly (readonly [EspessuraDeLinha, string])[] = [
   ['fina', 'Fina'],
@@ -292,6 +293,25 @@ function Traco({ e }: { e: Linha | Forma }) {
 }
 
 function FormLinha({ e }: { e: Linha }) {
+  if (e.livre) return <TracoComPonta e={e} />;
+  return (
+    <>
+      <CampoLista rotulo="O que é" opcoes={ESTILOS_DE_LINHA.map((x) => [x, NOME_DO_ESTILO[x]] as const)} valor={e.estilo} aoMudar={(estilo) => alterar(e.id, { estilo })} />
+      <Escolha rotulo="Caminho" opcoes={[['reto', 'Reto'], ['curvo', 'Em curva']]} valor={e.curva ? 'curvo' : 'reto'} aoMudar={(v) => mudarLinha(e.id, (x) => comCurva(x, v === 'curvo'))} />
+      <Dupla>
+        <button className="secundario" onClick={() => mudarLinha(e.id, comMaisUmPonto)}>
+          <Icone nome="novo" /> Mais um ponto
+        </button>
+        <button className="secundario" disabled={e.pontos.length <= 2} onClick={() => mudarLinha(e.id, comMenosUmPonto)}>
+          <Icone nome="menos" /> Menos um ponto
+        </button>
+      </Dupla>
+      {e.estilo === 'traco' ? <TracoComPonta e={e} /> : <Ordem />}
+    </>
+  );
+}
+
+function TracoComPonta({ e }: { e: Linha }) {
   return (
     <>
       <Escolha
@@ -336,6 +356,7 @@ function FormTexto({ e }: { e: Texto }) {
         valor={e.tamanho}
         aoMudar={(tamanho) => alterar(e.id, { tamanho })}
       />
+      <Escolha rotulo="Cor" opcoes={CORES} valor={e.cor} aoMudar={(cor) => alterar(e.id, { cor })} />
       <Interruptor rotulo="Negrito" ligado={e.negrito} aoMudar={(negrito) => alterar(e.id, { negrito })} />
       <CampoGiro valor={e.giro} aoDefinir={(giro) => alterar(e.id, { giro })} />
     </>

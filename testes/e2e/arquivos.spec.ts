@@ -42,7 +42,7 @@ test('croqui grande, com muito desenho à mão livre, também vira arquivo e abr
   await quando(async () => (await guardado(page)).elementos.length > 0).toBe(true);
   const pequeno = await guardado(page);
   const pontos = Array.from({ length: 3000 }, (_, i) => ({ x: 1 + Math.sin(i / 7) * 0.7133331, y: 1 + Math.cos(i / 11) * 0.6123123 }));
-  const estilo = { livre: true, seta: 'nenhuma', cor: 'preto', espessura: 'media', tracejada: false, travado: false } as const;
+  const estilo = { estilo: 'traco', curva: false, livre: true, seta: 'nenhuma', cor: 'preto', espessura: 'media', tracejada: false, travado: false } as const;
   const tracos = ['t1', 't2', 't3', 't4'].map((id) => ({ id, tipo: 'linha' as const, pontos, ...estilo }));
   const grande = { ...pequeno, elementos: [...pequeno.elementos, ...tracos] };
   await guardar(page, grande);

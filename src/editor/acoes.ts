@@ -1,6 +1,6 @@
 // O que os botões e gestos do editor fazem.
 import { acharSimbolo, descricaoPadrao, type Simbolo } from '../biblioteca/biblioteca.ts';
-import { ambienteDe } from '../desenho/ambiente.ts';
+import { AMBIENTE, ambienteDe } from '../desenho/ambiente.ts';
 import type { Base, MedidasDoComodo } from '../dominio/bases.ts';
 import { montarComodo } from '../dominio/bases.ts';
 import { caixaDoConteudo } from '../dominio/caixas.ts';
@@ -8,11 +8,13 @@ import {
   achar,
   ajustarDesenhoACota,
   agrupar as agruparNoCroqui,
+  ajustarAoDesenho,
   comGrupo,
   conteudoDoComodo,
   definirMedidaDaParede,
   desagrupar as desagruparNoCroqui,
   duplicar as duplicarNoCroqui,
+  girarDesenho,
   girarElementos,
   inserir,
   mover,
@@ -30,6 +32,8 @@ import { lugaresPossiveis, proximaLetra, referenciasEmOrdem } from '../dominio/a
 import { calibracoesDe, calibrar, fotoDaCota, pontaNaFoto, pontosProximos } from '../dominio/calibracao.ts';
 import { dentroDaFoto } from '../dominio/ancoras.ts';
 import { encaixarAbertura, encaixarObjeto, type PontoEncaixado } from '../dominio/encaixe.ts';
+import { comEtiqueta, descreverObjeto } from '../dominio/etiquetas.ts';
+import { comCurva, trocarLinha } from '../dominio/linhas.ts';
 import { caixaDosPontos, cantosGirados, distancia, type Ponto, soma } from '../dominio/geometria.ts';
 import { desenhoEmEscala, FONTE_PENDENTE, type Medivel, temEscala } from '../dominio/medidas.ts';
 import { escreverMedida } from '../dominio/numeros.ts';
@@ -39,17 +43,21 @@ import { comprimento, corpoDaParede, prenderNaParede } from '../dominio/paredes.
 import {
   type Abertura,
   type Amarracao,
+  type CorDeObjeto,
   type Cota,
   type Croqui,
   doTipo,
   type Elemento,
+  type Forma,
   type Imagem,
+  type Linha,
   type Medida,
   type MedidaDaAmarracao,
   type MedidaDaVia,
   type Parede,
   podeMexer,
   type Referencia,
+  type SimboloNoCroqui,
   type Vestigio,
   type Via,
 } from '../dominio/tipos.ts';
@@ -152,8 +160,10 @@ export function colocarSimbolo(id: string, onde?: Ponto): void {
   const { p, giro, largura } = sobreAVia(croqui, s, onde ?? lugarLivre(croqui, centroDaVista(), s));
   const r = { ...p, largura, altura: s.altura, giro };
   const { dx, dy } = ler().encaixe && onde && !s.naVia ? encaixarObjeto(croqui, r, 14 / pxPorMetro(croqui, ler().vista), []) : { dx: 0, dy: 0 };
-  const novo: Elemento = { id: novoId(), tipo: 'simbolo', simbolo: s.id, x: p.x + dx, y: p.y + dy, giro, largura, altura: s.altura, espelhar: false, travado: false };
-  colocado(inserir(croqui, [novo]), novo.id);
+  const novo: SimboloNoCroqui = { id: novoId(), tipo: 'simbolo', simbolo: s.id, x: p.x + dx, y: p.y + dy, giro, largura, altura: s.altura, espelhar: false, travado: false };
+  // Em croqui de trânsito o veículo já entra identificado na legenda.
+  const comNome = s.etiqueta && croqui.tipo === 'via' ? comEtiqueta(croqui, novo, s.etiqueta, ambienteDe(croqui)) : novo;
+  colocado(inserir(croqui, [comNome]), novo.id);
 }
 
 /** Sinalização, veículo e marca comprida entram alinhados com a pista. O Perito gira depois, se for o caso. */
@@ -238,7 +248,7 @@ export function colocarVestigio(s: Simbolo | null, onde?: Ponto): void {
 export function colocarTexto(onde?: Ponto): void {
   const croqui = croquiAtual();
   const p = onde ?? lugarLivre(croqui, centroDaVista());
-  const novo: Elemento = { id: novoId(), tipo: 'texto', ...p, giro: 0, texto: 'Texto', tamanho: 'normal', negrito: false, travado: false };
+  const novo: Elemento = { id: novoId(), tipo: 'texto', ...p, giro: 0, texto: 'Texto', tamanho: 'normal', negrito: false, cor: 'preto', travado: false };
   gravar(inserir(croqui, [novo]), { selecao: [novo.id], ferramenta: 'selecionar', painel: 'editar', varios: false });
 }
 
@@ -305,13 +315,26 @@ export function criarMedida(a: PontoEncaixado, b: PontoEncaixado): void {
   gravar(inserir(croqui, [nova]), { selecao: [nova.id], painel: 'editar', inicio: null, alvo: null });
 }
 
-export function criarDesenho(ferramenta: Ferramenta, pontos: readonly Ponto[]): Elemento | null {
+export function criarDesenho(ferramenta: Ferramenta, pontos: readonly Ponto[]): Linha | Forma | null {
   const [a, b] = [pontos[0]!, pontos.at(-1)!];
   const estilo = { cor: 'preto', espessura: 'media', tracejada: false, travado: false } as const;
-  if (ferramenta === 'linha' || ferramenta === 'seta') {
-    return { id: novoId(), tipo: 'linha', pontos: [a, b], livre: false, seta: ferramenta === 'seta' ? 'fim' : 'nenhuma', ...estilo };
+  const linha: Linha = { id: novoId(), tipo: 'linha', pontos: [a, b], livre: false, seta: 'nenhuma', estilo: 'traco', curva: false, ...estilo };
+  switch (ferramenta) {
+    case 'linha':
+      return linha;
+    case 'seta':
+      return { ...linha, seta: 'fim' };
+    case 'seta-curva':
+      return distancia(a, b) < 1e-6 ? null : comCurva({ ...linha, seta: 'fim' }, true);
+    case 'muro':
+    case 'cerca':
+    case 'defensa':
+    case 'pneu':
+    case 'sulco':
+      return { ...linha, estilo: ferramenta };
+    case 'livre':
+      return { ...linha, pontos: [...pontos], livre: true };
   }
-  if (ferramenta === 'livre') return { id: novoId(), tipo: 'linha', pontos: [...pontos], livre: true, seta: 'nenhuma', ...estilo };
   if (ferramenta === 'retangulo' || ferramenta === 'elipse') {
     const [largura, altura] = [Math.abs(b.x - a.x), Math.abs(b.y - a.y)];
     if (largura < 1e-6 || altura < 1e-6) return null;
@@ -328,6 +351,79 @@ export function alterar(id: string, campos: Record<string, unknown>): void {
   const e = achar(croqui, id);
   if (!e || Object.entries(campos).every(([k, v]) => (e as unknown as Record<string, unknown>)[k] === v)) return;
   gravar(trocar(croqui, id, (x) => ({ ...x, ...campos }) as Elemento));
+}
+
+/** Mais ou menos pontos, reta ou curva. */
+export const mudarLinha = (id: string, mudar: (e: Linha) => Linha): void => gravar(trocarLinha(croquiAtual(), id, mudar));
+
+/**
+ * O mesmo objeto em outra posição: tombado, com ocupante, com outra luz acesa. Continua no lugar, com o giro e o tamanho
+ * que tinha. A descrição da legenda acompanha, a não ser que o Perito já tenha escrito a dele.
+ */
+export function mudarPosicao(id: string, para: Simbolo): void {
+  const croqui = croquiAtual();
+  const e = achar(croqui, id);
+  const de = e && 'simbolo' in e && e.simbolo ? acharSimbolo(e.simbolo) : undefined;
+  if (!de || (e?.tipo !== 'simbolo' && e?.tipo !== 'vestigio')) return;
+  const f = Math.max(e.largura, e.altura) / Math.max(de.largura, de.altura);
+  // A largura digitada continua valendo quando as duas posições mostram o mesmo lado.
+  const mesmoLado = Math.abs(de.largura - para.largura) < 0.02 * de.largura;
+  const novo = { ...e, simbolo: para.id, largura: mesmoLado ? e.largura : para.largura * f, altura: para.altura * f };
+  gravar(trocar(croqui, id, () => (e.tipo === 'vestigio' ? comDescricaoAtual(e, novo as Vestigio) : (novo as SimboloNoCroqui))));
+}
+
+const descricaoAutomatica = (e: Vestigio | SimboloNoCroqui): string => descreverObjeto(acharSimbolo(e.simbolo!), e.cor);
+
+const comDescricaoAtual = (antes: Vestigio, depois: Vestigio): Vestigio =>
+  antes.simbolo !== null && antes.descricao === descricaoAutomatica(antes) ? { ...depois, descricao: descricaoAutomatica(depois) } : depois;
+
+export function pintar(id: string, cor: CorDeObjeto | undefined): void {
+  gravar(
+    trocar<Vestigio | SimboloNoCroqui>(croquiAtual(), id, (e) => {
+      const { cor: _, ...sem } = e;
+      const novo = (cor ? { ...sem, cor } : sem) as typeof e;
+      return e.tipo === 'vestigio' ? comDescricaoAtual(e, novo as Vestigio) : novo;
+    }),
+  );
+}
+
+export function escreverNoSimbolo(id: string, texto: string): void {
+  gravar(
+    trocar<Vestigio | SimboloNoCroqui>(croquiAtual(), id, (e) => {
+      const { escrito: _, ...sem } = e;
+      return (texto ? { ...sem, escrito: texto } : sem) as typeof e;
+    }),
+  );
+}
+
+export function etiquetar(id: string, ligar: boolean): void {
+  const croqui = croquiAtual();
+  gravar(
+    trocar<SimboloNoCroqui>(croqui, id, (e) => {
+      if (ligar) return comEtiqueta(croqui, e, acharSimbolo(e.simbolo)?.etiqueta ?? 'P', ambienteDe(croqui));
+      const { etiqueta: _, ...sem } = e;
+      return sem;
+    }),
+  );
+}
+
+export function mudarGrade(campos: Partial<Croqui['grade']>): void {
+  const croqui = croquiAtual();
+  gravar({ ...croqui, grade: { ...croqui.grade, ...campos } });
+}
+
+export function girarTudo(graus: number): void {
+  const croqui = croquiAtual();
+  const girado = girarDesenho(croqui, graus);
+  if (!girado) return avisar({ texto: 'Há vestígio amarrado pela horizontal do croqui. Girar o desenho mudaria o lugar dele.', erro: true });
+  gravar(ajustarAoDesenho(girado, AMBIENTE));
+}
+
+export function limparTudo(): void {
+  const croqui = croquiAtual();
+  if (croqui.elementos.length === 0) return avisar({ texto: 'O desenho já está vazio.' });
+  gravar({ ...croqui, elementos: [], emEscala: false }, { selecao: [], painel: null, varios: false });
+  avisar({ texto: 'Apaguei tudo.', acao: { nome: 'Desfazer', fazer: desfazer } });
 }
 
 const naSelecao = () => ler().selecao;
@@ -683,7 +779,7 @@ export function numerar(id: string): void {
   const { mm } = ambienteDe(croqui);
   const c = caixaDosPontos(cantosGirados({ x: 0, y: 0 }, e.largura, e.altura, e.giro));
   const marcadorMm = { dx: c.largura / 2 / mm + MARCADOR_MM + 1.4, dy: 0 };
-  gravar(numerarNoCroqui(croqui, id, { descricao: s ? descricaoPadrao(s) : 'Objeto', medir: s?.medir ?? 'centro', marcadorMm }));
+  gravar(numerarNoCroqui(croqui, id, { descricao: s ? descreverObjeto(s, e.cor) : 'Objeto', medir: s?.medir ?? 'centro', marcadorMm }));
 }
 
 export const tirarNumero = (id: string): void => gravar(tirarNumeroNoCroqui(croquiAtual(), id));

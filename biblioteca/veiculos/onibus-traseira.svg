@@ -3,7 +3,7 @@
   <g transform="translate(290 0) scale(-1 1)">
     <rect fill="#33383d" x="34" y="240" width="60" height="68" rx="6"/>
   </g>
-  <path d="M56 8Q145 0 234 8Q262 12 264 44L270 170V250Q269 262 258 262H32Q21 262 20 250V170L26 44Q28 12 56 8Z"/>
+  <path data-pintura="sim" d="M56 8Q145 0 234 8Q262 12 264 44L270 170V250Q269 262 258 262H32Q21 262 20 250V170L26 44Q28 12 56 8Z"/>
   <path fill="#e6e7e6" stroke-width="2.8" d="M54 34H236L244 108H46Z"/>
   <path fill="none" stroke-width="2.8" d="M70 132H220V206H70ZM70 150H220M70 168H220M70 186H220"/>
   <rect fill="#e6e7e6" stroke-width="2.8" x="30" y="150" width="24" height="58" rx="4"/>

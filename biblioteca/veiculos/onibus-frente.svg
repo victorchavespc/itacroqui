@@ -5,7 +5,7 @@
     <rect fill="#33383d" x="34" y="240" width="44" height="68" rx="6"/>
     <path d="M34 40L6 34V104L26 106Z"/>
   </g>
-  <path d="M56 8Q145 0 234 8Q262 12 264 44L270 170V250Q269 262 258 262H32Q21 262 20 250V170L26 44Q28 12 56 8Z"/>
+  <path data-pintura="sim" d="M56 8Q145 0 234 8Q262 12 264 44L270 170V250Q269 262 258 262H32Q21 262 20 250V170L26 44Q28 12 56 8Z"/>
   <rect fill="#e6e7e6" stroke-width="2.8" x="78" y="18" width="134" height="24" rx="4"/>
   <path fill="#e6e7e6" stroke-width="2.8" d="M42 54H248L256 160H34Z"/>
   <path fill="none" stroke-width="2.8" d="M145 54V160"/>

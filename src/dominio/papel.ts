@@ -1,7 +1,7 @@
 // Tamanhos em milímetros de papel, iguais em qualquer escala, e a geometria das anotações.
 import { type Caixa, cantosGirados, direcao, distancia, esquerda, grausDe, meio, type Ponto, soma, vezes } from './geometria.ts';
 import { corpoDaParede, paraFora } from './paredes.ts';
-import type { Cota, EspessuraDeLinha, Parede, Referencia, Texto, Vestigio } from './tipos.ts';
+import type { Cota, EspessuraDeLinha, Etiqueta, Parede, Referencia, SimboloNoCroqui, Texto, Vestigio } from './tipos.ts';
 import type { LugarDaMedida } from './vias.ts';
 
 export const TRACO_MM = 0.38;
@@ -23,6 +23,8 @@ export const NORTE_MM = { raio: 5.2, topo: 13.2 };
 export interface InfoDoSimbolo {
   /** Menor lado maior no papel. Vestígio pequeno é ampliado até este tamanho. */
   minimoMm?: number;
+  nome?: string;
+  descricao?: string;
 }
 
 /** O que vem de fora dos cálculos: escala do papel, biblioteca e largura dos textos. */
@@ -111,6 +113,21 @@ export function caixaDaLetra(r: Referencia, mm: number): Caixa {
   const c = centroDoMarcador(r, mm);
   const l = LETRA_MM * mm;
   return { x: c.x - l, y: c.y - l, largura: 2 * l, altura: 2 * l };
+}
+
+/** Etiqueta de um objeto, como V1: altura e letra, em milímetros. */
+export const ETIQUETA_MM = { altura: 4.8, texto: 3.5, folga: 1.3 };
+
+export const larguraDaEtiqueta = (texto: string, amb: Pick<Ambiente, 'medirTexto'>): number =>
+  Math.max(ETIQUETA_MM.altura, amb.medirTexto(texto, ETIQUETA_MM.texto, 700) + 2 * ETIQUETA_MM.folga);
+
+export const centroDaEtiqueta = (e: Pick<SimboloNoCroqui, 'x' | 'y'>, et: Etiqueta, mm: number): Ponto => ({ x: e.x + et.dx * mm, y: e.y + et.dy * mm });
+
+export function caixaDaEtiqueta(e: SimboloNoCroqui, amb: Ambiente): Caixa | null {
+  if (!e.etiqueta) return null;
+  const c = centroDaEtiqueta(e, e.etiqueta, amb.mm);
+  const [largura, altura] = [larguraDaEtiqueta(e.etiqueta.texto, amb) * amb.mm, ETIQUETA_MM.altura * amb.mm];
+  return { x: c.x - largura / 2, y: c.y - altura / 2, largura, altura };
 }
 
 /** Retângulo ocupado por um texto de uma linha cuja base está centrada em `base`. */

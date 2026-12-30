@@ -4,6 +4,7 @@ import { esquemaCroqui, type Via } from '../../src/dominio/tipos.ts';
 import {
   cabeNaPista,
   comMedida,
+  comSaidas,
   daVia,
   desenhoDaVia,
   eixoPerto,
@@ -217,5 +218,27 @@ describe('símbolo posto sobre a via', () => {
   it('a faixa de pedestres não passa da ponta da via', () => {
     const lugares = lugaresNaPista([via('reta')], [{ x: 11.5, y: 1 }, { x: 9, y: 1 }], { largura: 7, altura: 4, naVia: 'de-borda-a-borda' });
     expect(lugares).toEqual([{ x: 9, y: 0 }]);
+  });
+});
+
+describe('linha mista e saídas da rotatória', () => {
+  const doMeio = (v: Via) => desenhoDaVia(v).faixas.filter((f) => f.estilo === 'divisoria');
+  it('cada lado da linha mista tem o seu traço', () => {
+    const [cima, baixo] = doMeio(via('reta', { divisoria: 'continua-tracejada' }));
+    expect(cima!.pontos[0]!.y).toBeLessThan(baixo!.pontos[0]!.y);
+    expect([cima!.tracejada, baixo!.tracejada]).toEqual([false, true]);
+    expect(doMeio(via('reta', { divisoria: 'tracejada-continua' })).map((f) => f.tracejada)).toEqual([true, false]);
+  });
+  it('mudar o número de saídas guarda as que já existiam', () => {
+    const v = via('rotatoria', { bracos: [22, 24, 20, 21], medidas: { largura: aferida(7), ilha: aferida(10) } });
+    expect(comSaidas(v, 3).bracos).toEqual([22, 24, 20]);
+    expect(comSaidas(comSaidas(v, 2), 4).bracos).toEqual([22, 24, 22, 22]);
+    expect(comSaidas(v, 3).medidas).toEqual(v.medidas);
+  });
+  it('sem saídas, a largura das vias deixa de existir', () => {
+    const v = comSaidas(via('rotatoria', { medidas: { largura: aferida(7), ilha: aferida(10) } }), 0);
+    expect(v.medidas).toEqual({ ilha: aferida(10) });
+    expect(desenhoDaVia(v).pista.length).toBeGreaterThan(10);
+    expect(comSaidas(v, 4).bracos.every((b) => b > 11)).toBe(true);
   });
 });

@@ -3,8 +3,11 @@
 // MILÍMETROS DE PAPEL, sempre com "mm" no nome.
 import { z } from 'zod';
 
-/** 2: vias, amarração, pontos fixos e calibração de foto. */
-export const VERSAO_DO_FORMATO = 2;
+/**
+ * 2: vias, amarração, pontos fixos e calibração de foto.
+ * 3: cor e etiqueta de objeto, pavimento, linhas com estilo e curva, grade, dados da ocorrência e estilos da imagem.
+ */
+export const VERSAO_DO_FORMATO = 3;
 export const MAIOR_TITULO = 300;
 
 // O zod geraria código na hora para validar mais depressa, e a política de segurança do site não permite isso.
@@ -40,7 +43,8 @@ const ancora = z.object({ id: z.string(), ponto: z.string() });
 const ponta = ponto.extend({ ancora: ancora.optional() });
 
 const comum = { id: z.string().min(1), grupo: z.string().optional(), travado: z.boolean().default(false) };
-const cor = z.enum(['preto', 'cinza', 'vermelho', 'azul']).default('preto');
+export const CORES = ['preto', 'cinza', 'vermelho', 'azul', 'verde', 'laranja'] as const;
+const cor = z.enum(CORES).default('preto');
 const espessuraDeLinha = z.enum(['fina', 'media', 'grossa']).default('media');
 
 const parede = z.object({
@@ -77,7 +81,27 @@ const objeto = {
   espelhar: z.boolean().default(false),
 };
 
-const simbolo = z.object({ ...comum, tipo: z.literal('simbolo'), simbolo: z.string(), ...objeto });
+/** Cores com nome: o nome vai para a legenda, e por isso o croqui continua valendo em preto e branco. */
+export const CORES_DE_OBJETO = ['branco', 'preto', 'prata', 'cinza', 'vermelho', 'azul', 'verde', 'amarelo', 'laranja', 'marrom'] as const;
+
+const aparencia = {
+  /** Sem cor, o objeto sai só em traço. */
+  cor: z.enum(CORES_DE_OBJETO).optional(),
+  /** O que está escrito no objeto, como o número da placa de velocidade. */
+  escrito: z.string().max(6).optional(),
+};
+
+/** Identificação de um objeto que não é vestígio, como V1 num veículo. */
+const etiqueta = z.object({
+  texto: z.string().trim().min(1).max(5),
+  /** Vazia, a legenda descreve sozinha: nome, cor e posição escolhidos pelo Perito. */
+  descricao: z.string().max(200).default(''),
+  /** Onde ela fica, em milímetros de papel a partir do centro do objeto. */
+  dx: numero.default(0),
+  dy: numero.default(0),
+});
+
+const simbolo = z.object({ ...comum, tipo: z.literal('simbolo'), simbolo: z.string(), ...objeto, ...aparencia, etiqueta: etiqueta.optional() });
 
 /**
  * Como o vestígio foi localizado. O lugar dele no desenho sai daqui: das distâncias a dois pontos fixos, ou de x e y
@@ -102,6 +126,7 @@ const vestigio = z.object({
   /** Vazio quando é só o marcador numerado. */
   simbolo: z.string().nullable(),
   ...objeto,
+  ...aparencia,
   /** Onde fica o número, em milímetros de papel a partir do vestígio. */
   marcadorMm: z.object({ dx: numero, dy: numero }),
   /** O que a trena alcança além do centro: os cantos de um veículo, as pontas de uma marca comprida. */
@@ -121,6 +146,8 @@ const referencia = z.object({
   marcadorMm: z.object({ dx: numero, dy: numero }),
 });
 
+export const PAVIMENTOS = ['asfalto', 'calcamento', 'terra', 'ciclovia'] as const;
+export const DIVISORIAS = ['nenhuma', 'tracejada', 'continua', 'dupla', 'continua-tracejada', 'tracejada-continua'] as const;
 export const MEDIDAS_DE_VIA = ['largura', 'transversal', 'canteiro', 'raio', 'ilha', 'anel', 'margem'] as const;
 
 const via = z.object({
@@ -130,8 +157,11 @@ const via = z.object({
   x: numero,
   y: numero,
   giro: numero.default(0),
-  /** Quanto de cada braço foi desenhado, do centro até a ponta. É só o recorte: a via continua no local. */
-  bracos: z.array(positivo).min(2).max(4),
+  /**
+   * Quanto de cada braço foi desenhado, do centro até a ponta. É só o recorte: a via continua no local. Só a rotatória
+   * pode não ter nenhum.
+   */
+  bracos: z.array(positivo).max(4),
   /** Largura de cada pista, de meio-fio a meio-fio. */
   largura: positivo,
   /** Largura da via que cruza. */
@@ -147,16 +177,18 @@ const via = z.object({
   beira: z.enum(['nenhuma', 'calcada', 'acostamento']).default('nenhuma'),
   margem: positivo.default(2),
   /** Curva: quanto a via vira. Cruzamento e T: ângulo entre as vias. */
-  angulo: numero.min(15).max(165).default(90),
+  angulo: numero.min(10).max(180).default(90),
   /** Raio do meio-fio nas esquinas. */
   esquina: numero.nonnegative().default(4),
   /** Faixas em cada pista. */
   faixas: z.number().int().min(1).max(6).default(2),
   maoUnica: z.boolean().default(false),
-  divisoria: z.enum(['nenhuma', 'tracejada', 'continua', 'dupla']).default('nenhuma'),
+  /** A mista permite ultrapassar só de um lado: o nome diz a linha de cima e depois a de baixo, com a via deitada. */
+  divisoria: z.enum(DIVISORIAS).default('nenhuma'),
+  pavimento: z.enum(PAVIMENTOS).default('asfalto'),
   medidas: z.partialRecord(z.enum(MEDIDAS_DE_VIA), esquemaMedida).default({}),
   mostrarMedidas: z.boolean().default(true),
-});
+}).refine((v) => v.forma === 'rotatoria' || v.bracos.length >= 2, 'faltam braços');
 
 const cota = z.object({
   ...comum,
@@ -170,11 +202,17 @@ const cota = z.object({
   mostrar: z.boolean().default(true),
 });
 
+/** O que a linha representa. Fora o traço, todos têm a largura do local, em metros. */
+export const ESTILOS_DE_LINHA = ['traco', 'muro', 'cerca', 'defensa', 'pneu', 'sulco'] as const;
+
 const linha = z.object({
   ...comum,
   tipo: z.literal('linha'),
+  estilo: z.enum(ESTILOS_DE_LINHA).default('traco'),
   pontos: z.array(ponto).min(2).max(5000),
   livre: z.boolean().default(false),
+  /** Passa pelos pontos em curva, e não em quinas. */
+  curva: z.boolean().default(false),
   seta: z.enum(['nenhuma', 'fim', 'ambas']).default('nenhuma'),
   cor,
   espessura: espessuraDeLinha,
@@ -205,6 +243,7 @@ const texto = z.object({
   texto: z.string().max(500),
   tamanho: z.enum(['pequeno', 'normal', 'grande']).default('normal'),
   negrito: z.boolean().default(false),
+  cor,
 });
 
 const norte = z.object({ ...comum, tipo: z.literal('norte'), x: numero, y: numero, giro: numero.default(0) });
@@ -243,6 +282,20 @@ export const TIPOS_DE_CROQUI = ['interno', 'via', 'veiculo', 'corpo', 'trajetori
 /** De baixo para cima. Os vestígios ficam por cima de tudo. */
 export const CAMADAS = ['base', 'paredes', 'objetos', 'desenhos', 'medidas', 'vestigios'] as const;
 
+/** Dados do caso, para o cabeçalho do PDF. Só ficam no aparelho e no arquivo .croqui. */
+export const CAMPOS_DOS_DADOS = ['referencia', 'data', 'local', 'municipio', 'tempo', 'luz', 'perito'] as const;
+const campoDosDados = z.string().max(160).default('');
+const dados = z.object({
+  referencia: campoDosDados,
+  data: campoDosDados,
+  local: campoDosDados,
+  municipio: campoDosDados,
+  tempo: campoDosDados,
+  luz: campoDosDados,
+  perito: campoDosDados,
+});
+export const ESTILOS_DA_IMAGEM = ['tecnico', 'realista', 'mao'] as const;
+
 const estadoDaCamada = z.object({ visivel: z.boolean(), travada: z.boolean() });
 
 export const esquemaCroqui = z.object({
@@ -257,6 +310,9 @@ export const esquemaCroqui = z.object({
   /** Pedaço do mundo que aparece na folha, em metros. A largura dela corresponde a 16 cm no Word. */
   folha: z.object({ x: numero, y: numero, largura: positivo, altura: positivo }),
   numeracaoTravada: z.boolean().default(false),
+  /** Quadriculado de apoio. O lado do quadrado é em metros; null escolhe sozinho um valor redondo. */
+  grade: z.object({ mostrar: z.boolean(), grudar: z.boolean(), lado: positivo.max(1000).nullable() }).default({ mostrar: false, grudar: false, lado: null }),
+  dados: dados.default({ referencia: '', data: '', local: '', municipio: '', tempo: '', luz: '', perito: '' }),
   camadas: z.object({
     base: estadoDaCamada,
     paredes: estadoDaCamada,
@@ -272,6 +328,9 @@ export const esquemaCroqui = z.object({
     pretoBranco: z.boolean(),
     /** Linhas dos pontos fixos até os vestígios amarrados. */
     amarracao: z.boolean().default(true),
+    estilo: z.enum(ESTILOS_DA_IMAGEM).default('tecnico'),
+    grade: z.boolean().default(false),
+    transparente: z.boolean().default(false),
   }),
 });
 
@@ -300,6 +359,14 @@ export type TipoDeCroqui = Croqui['tipo'];
 export type Camada = (typeof CAMADAS)[number];
 export type Cor = Linha['cor'];
 export type EspessuraDeLinha = Linha['espessura'];
+export type EstiloDaLinha = Linha['estilo'];
+export type CorDeObjeto = (typeof CORES_DE_OBJETO)[number];
+export type Etiqueta = z.infer<typeof etiqueta>;
+export type Pavimento = Via['pavimento'];
+export type Dados = z.infer<typeof dados>;
+export type CampoDosDados = (typeof CAMPOS_DOS_DADOS)[number];
+export type Grade = Croqui['grade'];
+export type EstiloDaImagem = Croqui['saida']['estilo'];
 
 /** Elementos com centro, tamanho e giro próprios. */
 export type Objeto = SimboloNoCroqui | Vestigio | Forma | Imagem;

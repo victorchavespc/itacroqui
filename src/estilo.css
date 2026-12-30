@@ -8,13 +8,41 @@
   --mesa: #d9dcd8;
   --divisa: #d5d8d6;
   --borda: #858b8a;
+  --fundo: #fff;
+  --tocado: #eceeec;
+  --risco: #c3c7c4;
+  --apagado: #757b80;
+  --erro-claro: #fdecea;
+  --certo: #14733b;
+  --aviso: #15181b;
+  --sobre-amarelo: #15181b;
   --raio: 12px;
   color-scheme: light only;
   color: var(--tinta);
-  background: #fff;
+  background: var(--fundo);
   font: 500 16px/1.4 Barlow, system-ui, sans-serif;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* A folha do croqui e as figuras dos símbolos continuam brancas: é assim que saem no Word. */
+:root[data-tema='escuro'] {
+  --tinta: #eceeed;
+  --suave: #b4babd;
+  --amarelo-claro: #4b431c;
+  --azul: #7fb0ff;
+  --erro: #ff9b92;
+  --mesa: #33393d;
+  --divisa: #3b4246;
+  --borda: #828a8e;
+  --fundo: #1d2124;
+  --tocado: #2f363a;
+  --risco: #4a5257;
+  --apagado: #969da1;
+  --erro-claro: #4a2321;
+  --certo: #7fd3a0;
+  --aviso: #3d454a;
+  color-scheme: dark only;
 }
 
 *,
@@ -145,6 +173,7 @@ button:disabled {
 
 .principal {
   background: var(--amarelo);
+  color: var(--sobre-amarelo);
 }
 
 .principal:not(:disabled):active {
@@ -152,12 +181,12 @@ button:disabled {
 }
 
 .secundario {
-  background: #fff;
+  background: var(--fundo);
   border: 1.5px solid var(--tinta);
 }
 
 .secundario:not(:disabled):active {
-  background: #f0f1ef;
+  background: var(--tocado);
 }
 
 .perigo {
@@ -192,11 +221,12 @@ button:disabled {
 }
 
 .so-icone:not(:disabled):active {
-  background: #eceeec;
+  background: var(--tocado);
 }
 
 .so-icone.aceso {
   background: var(--amarelo);
+  color: var(--sobre-amarelo);
 }
 
 /* ------------------------------------------------------------ telas comuns */
@@ -209,7 +239,7 @@ button:disabled {
   min-height: calc(56px + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) calc(10px + env(safe-area-inset-right)) 0 calc(4px + env(safe-area-inset-left));
   border-bottom: 1px solid var(--divisa);
-  background: #fff;
+  background: var(--fundo);
 }
 
 .topo h1 {
@@ -261,7 +291,7 @@ button:disabled {
 }
 
 .caixa.alerta {
-  background: #fdecea;
+  background: var(--erro-claro);
   border-color: transparent;
 }
 
@@ -270,7 +300,7 @@ button:disabled {
 }
 
 .caixa.certo > .icone {
-  color: #14733b;
+  color: var(--certo);
 }
 
 .botoes {
@@ -345,7 +375,7 @@ button:disabled {
   width: 88px;
   height: 74px;
   padding: 3px;
-  border: 1px solid #c3c7c4;
+  border: 1px solid var(--risco);
   border-radius: 6px;
 }
 
@@ -428,7 +458,7 @@ button:disabled {
 .chips button[aria-pressed='true'] {
   background: var(--tinta);
   border-color: var(--tinta);
-  color: #fff;
+  color: var(--fundo);
 }
 
 .chips.miudos button {
@@ -446,7 +476,7 @@ button:disabled {
 
 .previa {
   padding: 6px;
-  border: 1px solid #c3c7c4;
+  border: 1px solid var(--risco);
   border-radius: var(--raio);
 }
 
@@ -510,7 +540,7 @@ button:disabled {
   align-items: center;
   border: 1.5px solid var(--borda);
   border-radius: 10px;
-  background: #fff;
+  background: var(--fundo);
   font-weight: 500;
 }
 
@@ -543,7 +573,7 @@ button:disabled {
 }
 
 .entrada input::placeholder {
-  color: #757b80;
+  color: var(--apagado);
 }
 
 .entrada > span {
@@ -584,7 +614,7 @@ button:disabled {
   height: 30px;
   margin: 0;
   border-radius: 99px;
-  background: #858b8a;
+  background: var(--borda);
   transition: background 0.12s;
   cursor: pointer;
 }
@@ -639,7 +669,7 @@ button:disabled {
 
 .escolha .marcada {
   background: var(--tinta);
-  color: #fff;
+  color: var(--fundo);
   font-weight: 600;
 }
 
@@ -782,7 +812,7 @@ button:disabled {
   min-height: 44px;
   padding: 6px 15px;
   border-radius: 99px;
-  background: #fff;
+  background: var(--fundo);
   box-shadow: 0 1px 6px rgb(21 24 27 / 0.35);
   font-weight: 600;
 }
@@ -820,7 +850,7 @@ button:disabled {
   flex: none;
   display: flex;
   padding: 5px max(4px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
-  background: #fff;
+  background: var(--fundo);
   border-top: 1px solid var(--divisa);
 }
 
@@ -840,12 +870,13 @@ button:disabled {
 }
 
 .barra button:active {
-  background: #eceeec;
+  background: var(--tocado);
 }
 
 .barra .aceso,
 .barra .aceso:active {
   background: var(--amarelo);
+  color: var(--sobre-amarelo);
   font-weight: 600;
 }
 
@@ -855,7 +886,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   max-height: 58%;
-  background: #fff;
+  background: var(--fundo);
   border-radius: 18px 18px 0 0;
   box-shadow: 0 -3px 14px rgb(21 24 27 / 0.22);
 }
@@ -986,9 +1017,9 @@ button:disabled {
   gap: 5px;
   min-height: 98px;
   padding: 8px 4px 9px;
-  border: 1px solid #c3c7c4;
+  border: 1px solid var(--risco);
   border-radius: 10px;
-  background: #fff;
+  background: var(--fundo);
   font-size: 15px;
   line-height: 1.15;
 }
@@ -1003,6 +1034,62 @@ button:disabled {
   height: 56px;
   object-fit: contain;
   pointer-events: none;
+}
+
+.cartao img,
+.miniatura img {
+  background: #fff;
+  border-radius: 6px;
+}
+
+/* Fila de figuras com as posições de um objeto. */
+.posicoes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 104px;
+  gap: 8px;
+  overflow-x: auto;
+  margin-inline: -16px;
+  padding: 2px 16px 6px;
+  scrollbar-width: thin;
+}
+
+.posicoes .cartao {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.posicoes .cartao[aria-pressed='true'] {
+  outline: 2.5px solid var(--azul);
+  outline-offset: -1px;
+  font-weight: 700;
+}
+
+.amostras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.amostras button {
+  width: 42px;
+  height: 42px;
+  border: 1.5px solid var(--borda);
+  border-radius: 50%;
+}
+
+.amostras button[aria-pressed='true'] {
+  outline: 3px solid var(--azul);
+  outline-offset: 2px;
+}
+
+.amostras .sem-cor {
+  background: linear-gradient(to top right, #fff 46%, #b3201b 46% 54%, #fff 54%);
+}
+
+.espelhado {
+  display: flex;
+  transform: scaleX(-1);
 }
 
 .com-icone {
@@ -1045,6 +1132,7 @@ button:disabled {
   border: 1.6px solid var(--tinta);
   border-radius: 99px;
   background: var(--amarelo);
+  color: var(--sobre-amarelo);
   font-weight: 700;
 }
 
@@ -1081,7 +1169,7 @@ button:disabled {
   width: 330px;
   padding-right: env(safe-area-inset-right);
   border-left: 1px solid var(--divisa);
-  background: #fff;
+  background: var(--fundo);
 }
 
 .abas {
@@ -1142,7 +1230,7 @@ button:disabled {
   max-width: 520px;
   padding: 6px 6px 6px 16px;
   border-radius: var(--raio);
-  background: var(--tinta);
+  background: var(--aviso);
   color: #fff;
   box-shadow: 0 3px 14px rgb(21 24 27 / 0.35);
   line-height: 1.3;
@@ -1331,7 +1419,7 @@ dialog h2 {
   .so-icone:not(:disabled, .aceso):hover,
   .barra button:not(.aceso):hover,
   .menu button:hover {
-    background: #f0f1ef;
+    background: var(--tocado);
   }
 
   .cartao:hover,
@@ -1348,4 +1436,193 @@ dialog h2 {
   * {
     transition: none !important;
   }
+}
+
+/* ------------------------------------------------------------ ajuda, dados do caso e arquivo solto na tela */
+
+.ajuda-do-site ol,
+.ajuda-do-site ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 22px;
+  list-style: revert;
+}
+
+.ajuda-do-site dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 6px 20px;
+  margin: 0;
+}
+
+.ajuda-do-site dl > div {
+  display: flex;
+  gap: 10px;
+}
+
+.ajuda-do-site dt {
+  flex: 0 0 92px;
+}
+
+.ajuda-do-site dd {
+  margin: 0;
+}
+
+kbd {
+  padding: 2px 7px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+@media (hover: none) {
+  .so-computador {
+    display: none;
+  }
+}
+
+.arquivo > summary {
+  min-height: 44px;
+  padding: 10px 0;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.arquivo[open] > :last-child {
+  margin-top: 12px;
+}
+
+/* Fundo transparente: o xadrez mostra onde não há papel. */
+.vazada canvas {
+  background: repeating-conic-gradient(#dfe2df 0 25%, #fff 0 50%) 0 0 / 18px 18px;
+}
+
+.soltando::after {
+  content: 'Solte o arquivo .croqui aqui';
+  position: absolute;
+  inset: 12px;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  border: 3px dashed var(--azul);
+  border-radius: 18px;
+  background: var(--fundo);
+  opacity: 0.93;
+  font-size: 22px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.inicio footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ------------------------------------------------------------ vista em 3D */
+
+.vista3d {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.vista3d .topo h1 {
+  flex: 1;
+}
+
+.cena {
+  position: relative;
+  flex: 1;
+  min-height: 180px;
+  background: #dbe6ec;
+  overflow: hidden;
+}
+
+.cena canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.cena .caixa {
+  position: absolute;
+  inset: 16px 16px auto;
+}
+
+.aviso-da-vista {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: rgb(255 255 255 / 0.86);
+  color: #15181b;
+  font-size: 13px;
+  font-style: italic;
+  pointer-events: none;
+}
+
+.controles {
+  flex: none;
+  display: grid;
+  gap: 10px;
+  max-height: 58%;
+  overflow-y: auto;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: var(--fundo);
+  border-top: 1px solid var(--divisa);
+}
+
+.ajuda-da-vista {
+  color: var(--suave);
+  font-size: 15px;
+}
+
+.ajustes {
+  display: grid;
+  gap: 14px;
+}
+
+input[type='range'] {
+  width: 100%;
+  height: 32px;
+  accent-color: var(--azul);
+}
+
+@media (min-width: 900px) {
+  .controles {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 20px;
+  }
+
+  .controles .chips.fila {
+    margin: 0;
+    padding: 0;
+  }
+
+  .controles .ajuda-da-vista,
+  .controles .ajustes {
+    grid-column: 1 / -1;
+  }
+
+  .ajustes {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.discreto:has(> .icone) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }

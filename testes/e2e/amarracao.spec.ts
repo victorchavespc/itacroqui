@@ -62,6 +62,7 @@ test('coordenadas a partir do canto, e a tabela para o Word', async ({ page, con
   await digitar(page, /^x, /, '1,20');
   await digitar(page, /^y, /, '0,85');
   await tocar(page, 1.2, 0.85);
+  await quando(async () => (await elementos(page, 'vestigio')).length).toBe(1);
   await quando(async () => distancia((await elementos(page, 'vestigio'))[0]!, { x: 1.2, y: 0.85 }) < 1e-6).toBe(true);
   await digitar(page, 'O que é o ponto A', 'Canto da porta <entrada>');
   await terminar(page);

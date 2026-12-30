@@ -1,9 +1,9 @@
 // Operações sobre o croqui. Todas recebem um croqui e devolvem outro; nenhuma altera o que recebeu.
 import { acompanhar, presoPelaAmarracao } from './acompanhar.ts';
-import { proximaLetra } from './amarracao.ts';
+import { eixoDaReferencia, proximaLetra } from './amarracao.ts';
 import { calibrar, fotoDaCota } from './calibracao.ts';
 import { caixaDoConteudo, caixaDoElemento } from './caixas.ts';
-import { ajustarFolha, crescerFolha } from './escala.ts';
+import { ajustarFolha, crescerFolha, metrosPorMm } from './escala.ts';
 import {
   caixaDosPontos,
   cantosDaCaixa,
@@ -22,7 +22,8 @@ import {
   vezes,
 } from './geometria.ts';
 import { medidaNoDesenho } from './medidas.ts';
-import type { Ambiente } from './papel.ts';
+import { acompanharFolha, proximaEtiqueta } from './etiquetas.ts';
+import { type Ambiente, grausLegiveis } from './papel.ts';
 import {
   acompanharAberturas,
   definirComprimento,
@@ -79,26 +80,30 @@ export function criarCroqui(tipo: TipoDeCroqui, titulo: string): Croqui {
       vestigios: CAMADA_ABERTA,
       medidas: CAMADA_ABERTA,
     },
+    grade: { mostrar: false, grudar: false, lado: null },
+    dados: { referencia: '', data: '', local: '', municipio: '', tempo: '', luz: '', perito: '' },
     elementos: [],
-    saida: { titulo: true, legenda: true, pretoBranco: false, amarracao: true },
+    saida: { titulo: true, legenda: true, pretoBranco: false, amarracao: true, estilo: 'tecnico', grade: false, transparente: false },
   };
 }
 
 type AmbienteSemEscala = Omit<Ambiente, 'mm'>;
-const medidor = (croqui: Croqui, amb: AmbienteSemEscala) => (mm: number) => caixaDoConteudo(croqui, { ...amb, mm });
+const naEscala = (croqui: Croqui, mm: number, amb: AmbienteSemEscala): Croqui => acompanharFolha(croqui, metrosPorMm(croqui.folha), mm, amb);
+const medidor = (croqui: Croqui, amb: AmbienteSemEscala) => (mm: number) => caixaDoConteudo(naEscala(croqui, mm, amb), { ...amb, mm });
+const comFolha = (croqui: Croqui, folha: Croqui['folha'], amb: AmbienteSemEscala): Croqui => ({ ...naEscala(croqui, metrosPorMm(folha), amb), folha });
 
 /** Depois de cada mudança: cotas e vestígios amarrados acompanham, vestígios se renumeram e a folha cresce se for preciso. */
 export function arrumar(croqui: Croqui, amb: AmbienteSemEscala): Croqui {
   const c = renumerar(acompanhar(croqui));
   const folha = crescerFolha(c.folha, medidor(c, amb));
-  return { ...c, folha, alteradoEm: new Date().toISOString() };
+  return { ...comFolha(c, folha, amb), alteradoEm: new Date().toISOString() };
 }
 
 /** Deixa a folha justa ao desenho. Usada ao criar e ao exportar. */
 export function ajustarAoDesenho(croqui: Croqui, amb: AmbienteSemEscala): Croqui {
   const folha = ajustarFolha(croqui.folha, medidor(croqui, amb));
   const igual = (['x', 'y', 'largura', 'altura'] as const).every((k) => Math.abs(folha[k] - croqui.folha[k]) < 1e-6);
-  return igual ? croqui : { ...croqui, folha };
+  return igual ? croqui : comFolha(croqui, folha, amb);
 }
 
 export const achar = (croqui: Croqui, id: string): Elemento | undefined => croqui.elementos.find((e) => e.id === id);
@@ -223,6 +228,50 @@ export function girarElementos(croqui: Croqui, ids: readonly string[], graus: nu
   };
 }
 
+/**
+ * Gira o desenho inteiro, travado ou não. O norte gira junto, porque aponta para um lugar do local. Devolve null
+ * quando há vestígio amarrado pela horizontal do croqui: girar mudaria o lugar dele.
+ */
+export function girarDesenho(croqui: Croqui, graus: number): Croqui | null {
+  const pelaFolha = doTipo(croqui.elementos, 'vestigio').some((v) => {
+    const r = v.amarracao?.tipo === 'coordenadas' ? achar(croqui, v.amarracao.refs[0]!) : undefined;
+    return r?.tipo === 'referencia' && eixoDaReferencia(croqui.elementos, r).ao === 'folha';
+  });
+  if (pelaFolha) return null;
+  const { folha } = croqui;
+  const centro = { x: folha.x + folha.largura / 2, y: folha.y + folha.altura / 2 };
+  const gira = <T extends Ponto>(p: T): T => ({ ...p, ...girar(p, graus, centro) });
+  const lado = (d: { dx: number; dy: number }) => {
+    const { x, y } = girar({ x: d.dx, y: d.dy }, graus);
+    return { dx: x, dy: y };
+  };
+  return {
+    ...croqui,
+    elementos: croqui.elementos.map((e): Elemento => {
+      switch (e.tipo) {
+        case 'parede':
+        case 'cota':
+          return { ...e, a: gira(e.a), b: gira(e.b) };
+        case 'linha':
+          return { ...e, pontos: e.pontos.map(gira) };
+        case 'abertura':
+          return e;
+        case 'texto':
+          // Texto na horizontal continua na horizontal; o que acompanha uma via gira com ela, sem ficar de cabeça para baixo.
+          return { ...gira(e), giro: e.giro === 0 ? 0 : grausLegiveis(e.giro + graus) };
+        case 'referencia':
+          return { ...gira(e), marcadorMm: lado(e.marcadorMm) };
+        default: {
+          const novo = { ...gira(e), giro: normalizarGraus(e.giro + graus) };
+          if (novo.tipo === 'vestigio') return { ...novo, marcadorMm: lado(novo.marcadorMm) };
+          if (novo.tipo === 'simbolo' && novo.etiqueta) return { ...novo, etiqueta: { ...novo.etiqueta, ...lado(novo.etiqueta) } };
+          return novo;
+        }
+      }
+    }),
+  };
+}
+
 /** Copia os elementos. A medida digitada não vai junto: ela vale para o que foi medido no local, e não para a cópia. */
 export function duplicar(croqui: Croqui, ids: readonly string[], d: Ponto): { croqui: Croqui; novos: string[] } {
   const paredes = new Set(croqui.elementos.filter((e) => e.tipo === 'parede' && ids.includes(e.id)).map((e) => e.id));
@@ -231,6 +280,7 @@ export function duplicar(croqui: Croqui, ids: readonly string[], d: Ponto): { cr
   const grupoPara = new Map<string, string>();
   let numero = proximoNumero(croqui.elementos);
   const letras: Elemento[] = [];
+  const etiquetas: Elemento[] = [];
   const copias = alvos.flatMap((e): Elemento[] => {
     const id = novoPara.get(e.id)!;
     const grupo = e.grupo ? (grupoPara.get(e.grupo) ?? grupoPara.set(e.grupo, novoId()).get(e.grupo)!) : undefined;
@@ -259,6 +309,12 @@ export function duplicar(croqui: Croqui, ids: readonly string[], d: Ponto): { cr
       letras.push(copia);
       return [moverUm(copia, d)];
     }
+    if (base.tipo === 'simbolo' && base.etiqueta) {
+      const texto = proximaEtiqueta([...croqui.elementos, ...etiquetas], base.etiqueta.texto.replace(/\d+$/, ''));
+      const copia = { ...base, etiqueta: { ...base.etiqueta, texto } };
+      etiquetas.push(copia);
+      return [moverUm(copia, d)];
+    }
     return [moverUm(base, d)];
   });
   return { croqui: inserir(croqui, copias), novos: copias.filter((e) => e.tipo !== 'abertura' || !paredes.size).map((e) => e.id) };
@@ -266,15 +322,20 @@ export function duplicar(croqui: Croqui, ids: readonly string[], d: Ponto): { cr
 
 /** Dá número a um objeto comum, que passa a contar como vestígio: entra na legenda e pode ser amarrado. */
 export function numerar(croqui: Croqui, id: string, dados: Pick<Vestigio, 'descricao' | 'medir' | 'marcadorMm'>): Croqui {
-  return trocarTipo(croqui, id, (e) => (e.tipo === 'simbolo' ? { ...e, ...dados, tipo: 'vestigio', numero: proximoNumero(croqui.elementos) } : e));
+  return trocarTipo(croqui, id, (e) => {
+    if (e.tipo !== 'simbolo') return e;
+    // Quem tem número não precisa da etiqueta: seriam dois sinais para a mesma coisa.
+    const { etiqueta: _, ...objeto } = e;
+    return { ...objeto, ...dados, tipo: 'vestigio', numero: proximoNumero(croqui.elementos) };
+  });
 }
 
 /** Tira o número: o vestígio volta a ser um objeto comum. */
 export function tirarNumero(croqui: Croqui, id: string): Croqui {
   return trocarTipo(croqui, id, (e) => {
     if (e.tipo !== 'vestigio' || e.simbolo === null) return e;
-    const { id: mesmo, grupo, travado, simbolo, x, y, giro, largura, altura, espelhar } = e;
-    return { id: mesmo, ...(grupo ? { grupo } : {}), travado, tipo: 'simbolo', simbolo, x, y, giro, largura, altura, espelhar };
+    const { id: mesmo, grupo, travado, simbolo, x, y, giro, largura, altura, espelhar, cor, escrito } = e;
+    return { id: mesmo, ...(grupo ? { grupo } : {}), travado, tipo: 'simbolo', simbolo, x, y, giro, largura, altura, espelhar, ...(cor ? { cor } : {}), ...(escrito ? { escrito } : {}) };
   });
 }
 

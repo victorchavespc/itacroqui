@@ -1,15 +1,5 @@
 import { type Page } from '@playwright/test';
-import { abrirDeMais, arrastar, baixar, botao, editar, elementos, expect, lerPng, quando, terminar, test, tocar } from './apoio.ts';
-
-async function criarVia(page: Page, base: string, medidas: Record<string, string>): Promise<void> {
-  await page.goto('/');
-  await botao(page, 'Novo croqui').click();
-  await botao(page, 'Via pública e trânsito').click();
-  await botao(page, base).click();
-  for (const [nome, valor] of Object.entries(medidas)) await page.getByLabel(nome).fill(valor);
-  await botao(page, Object.keys(medidas).length > 0 ? 'Usar estas medidas' : 'Não medi, fazer sem escala').click();
-  await expect(page.locator('.mesa')).toBeVisible();
-}
+import { abrirDeMais, arrastar, baixar, botao, criarVia, editar, elementos, expect, lerPng, quando, terminar, test, tocar } from './apoio.ts';
 
 /** Abre a exportação e confere que não há o aviso de croqui sem escala. */
 async function exportarEmEscala(page: Page): Promise<void> {

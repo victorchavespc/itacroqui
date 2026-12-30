@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 175" fill="#fff" stroke="#15181b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="translate(104 0) rotate(90)">
+    <circle fill="none" cx="35" cy="70" r="33"/>
+    <circle fill="none" stroke-width="0.63" cx="35" cy="70" r="30"/>
+    <path fill="none" stroke-width="0.45" d="M35 70L64.4 76.0M35 70L57.5 89.9M35 70L44.5 98.4M35 70L29.0 99.4M35 70L15.1 92.5M35 70L6.6 79.5M35 70L5.6 64.0M35 70L12.5 50.1M35 70L25.5 41.6M35 70L41.0 40.6M35 70L54.9 47.5M35 70L63.4 60.5"/>
+    <circle stroke-width="0.9" cx="35" cy="70" r="2.4"/>
+    <circle fill="none" cx="140" cy="70" r="33"/>
+    <circle fill="none" stroke-width="0.63" cx="140" cy="70" r="30"/>
+    <path fill="none" stroke-width="0.45" d="M140 70L169.4 76.0M140 70L162.5 89.9M140 70L149.5 98.4M140 70L134.0 99.4M140 70L120.1 92.5M140 70L111.6 79.5M140 70L110.6 64.0M140 70L117.5 50.1M140 70L130.5 41.6M140 70L146.0 40.6M140 70L159.9 47.5M140 70L168.4 60.5"/>
+    <circle stroke-width="0.9" cx="140" cy="70" r="2.4"/>
+    <path data-pintura="sim" fill="none" stroke-width="1.7" d="M35 70L52 24M55 32L90 74L140 70L112 30L90 74M52 24L55 32M56 34H113"/>
+    <path fill="none" stroke-width="1.7" d="M112 30L108 16"/>
+    <path stroke-width="0.9" d="M96 12Q108 9 122 11Q121 17 108 17Q100 17 96 12Z"/>
+    <path fill="none" stroke-width="1.7" d="M52 24L49 12M49 12L60 8L66 11"/>
+    <circle stroke-width="0.9" cx="90" cy="74" r="8"/>
+    <path fill="none" stroke-width="1.4" d="M90 74L84 90M80 91H88M90 74L96 58M92 57H100"/>
+  </g>
+</svg>

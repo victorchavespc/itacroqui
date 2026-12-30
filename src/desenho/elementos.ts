@@ -2,18 +2,24 @@
 import { acharSimbolo } from '../biblioteca/biblioteca.ts';
 import { ligacoes, pontoMedido } from '../dominio/amarracao.ts';
 import { caixaDoElemento, cantosDoNorte, cantosDoObjeto, medidasMostradas } from '../dominio/caixas.ts';
-import { cantosGirados, direcao, distancia, distanciaAoSegmento, grausDe, meio, type Ponto, soma, sub, vezes } from '../dominio/geometria.ts';
+import { LARGURA_MM } from '../dominio/escala.ts';
+import { cantosGirados, dentroDoPoligono, direcao, distancia, distanciaAoSegmento, esquerda, girar, grausDe, meio, type Ponto, soma, sub, vezes } from '../dominio/geometria.ts';
+import { ladoDesenhado } from '../dominio/grade.ts';
+import { aoLongo, caminhoDaLinha, larguraDaLinha, paralela } from '../dominio/linhas.ts';
 import { fontesInformadas, medidaNoDesenho, mostraAmarracao, temEscala, textoDaMedida } from '../dominio/medidas.ts';
 import {
   AMARRACAO_TEXTO_MM,
   caixaDaLetra,
+  centroDaEtiqueta,
   centroDoMarcador,
   COTA_TEXTO_MM,
   type DesenhoDaCota,
   desenhoDaCota,
   desenhoDaCotaDaParede,
   ENTRELINHA,
+  ETIQUETA_MM,
   grausLegiveis,
+  larguraDaEtiqueta,
   LETRA_MM,
   LINHA_MM,
   MARCADOR_MM,
@@ -49,11 +55,14 @@ import { AMARELO, COR_DA_AMARRACAO, COR_DA_LINHA, COR_DA_PAREDE, TINTA } from '.
 import { imagemAberta } from './imagens.ts';
 import { type Pincel, POR_MM } from './pincel.ts';
 import { desenharSimbolo } from './simbolos.ts';
-import { desenharVias, pontaDeSeta } from './vias.ts';
+import { desenharGrade, desenharVias, pontaDeSeta } from './vias.ts';
 
 /** Tudo o que está nas camadas visíveis, na ordem de baixo para cima. */
 export function desenharElementos(pincel: Pincel, croqui: Croqui): void {
+  // Na tela o quadriculado é um apoio; na imagem ele só sai quando o Perito pede.
+  const comGrade = pincel.edicao ? croqui.grade.mostrar : croqui.saida.grade;
   for (const camada of CAMADAS) {
+    if (camada === 'paredes' && comGrade) desenharGrade(pincel, ladoDesenhado(croqui), LARGURA_MM, croqui.folha.altura / pincel.amb.mm);
     if (!croqui.camadas[camada].visivel) continue;
     const elementos = croqui.elementos.filter((e) => CAMADA_DO_TIPO[e.tipo] === camada);
     if (camada === 'paredes') {
@@ -76,6 +85,7 @@ export function desenharElementos(pincel: Pincel, croqui: Croqui): void {
     for (const v of doTipo(croqui.elementos, 'vestigio')) escreverAmarracao(pincel, croqui, v);
     for (const r of doTipo(croqui.elementos, 'referencia')) desenharReferencia(pincel, r);
   }
+  if (croqui.camadas.objetos.visivel) for (const s of doTipo(croqui.elementos, 'simbolo')) desenharEtiqueta(pincel, s);
   if (!croqui.camadas.vestigios.visivel) return;
   for (const v of doTipo(croqui.elementos, 'vestigio')) {
     const { x, y } = pincel.p(centroDoMarcador(v, pincel.amb.mm));
@@ -128,6 +138,7 @@ function desenharParedes(pincel: Pincel, elementos: readonly Elemento[]): void {
   const { ctx } = pincel;
   const paredes = doTipo(elementos, 'parede');
   if (paredes.length === 0) return;
+  const cor = pincel.estilo === 'realista' ? '#8c857a' : COR_DA_PAREDE;
   // Contorno de todas primeiro e preenchimento depois: as emendas desaparecem.
   ctx.beginPath();
   for (const w of paredes) pincel.caminho(corpoDaParede(w), true);
@@ -137,8 +148,8 @@ function desenharParedes(pincel: Pincel, elementos: readonly Elemento[]): void {
   for (const pedaco of [...paredes.map(corpoDaParede), ...quinas(paredes)]) {
     ctx.beginPath();
     pincel.caminho(pedaco, true);
-    pincel.preencher(COR_DA_PAREDE);
-    pincel.contornar(EMENDA_MM, COR_DA_PAREDE);
+    pincel.preencher(cor);
+    pincel.contornar(EMENDA_MM, cor);
   }
   for (const o of doTipo(elementos, 'abertura')) {
     const w = paredes.find((p) => p.id === o.parede);
@@ -189,7 +200,38 @@ function desenharObjeto(pincel: Pincel, e: SimboloNoCroqui | Vestigio): void {
     .rotate(e.giro)
     .scale(e.espelhar ? -1 : 1, 1)
     .translate(-largura / 2, -altura / 2);
-  desenharSimbolo(pincel, e.simbolo, largura, altura, matriz);
+  desenharSimbolo(pincel, e.simbolo, largura, altura, matriz, e);
+}
+
+/** Etiqueta de um objeto, como V1. Tem fundo branco: é lida sobre a lataria de qualquer cor. */
+function desenharEtiqueta(pincel: Pincel, e: SimboloNoCroqui): void {
+  if (!e.etiqueta) return;
+  const centro = centroDaEtiqueta(e, e.etiqueta, pincel.amb.mm);
+  const cantos = cantosDoObjeto(e, pincel.amb);
+  // Longe do objeto, uma linha diz de quem ela é.
+  if (!dentroDoPoligono(centro, cantos) && Math.min(...cantos.map((c, i) => distanciaAoSegmento(centro, c, cantos[(i + 1) % 4]!))) > 5.5 * pincel.amb.mm) {
+    pincel.ctx.beginPath();
+    pincel.caminho([e, centro]);
+    pincel.contornar(TRACO_FINO_MM * 1.2);
+  }
+  const { x, y } = pincel.p(centro);
+  escreverEtiqueta(pincel, e.etiqueta.texto, x, y);
+}
+
+/** A mesma etiqueta no desenho e na legenda. */
+export function escreverEtiqueta(pincel: Pincel, texto: string, x: number, y: number): void {
+  const { ctx } = pincel;
+  const [l, h, r] = [larguraDaEtiqueta(texto, pincel.amb) * POR_MM, ETIQUETA_MM.altura * POR_MM, 1.1 * POR_MM];
+  ctx.beginPath();
+  ctx.moveTo(x - l / 2 + r, y - h / 2);
+  for (const [cx, cy, dx, dy] of [[1, -1, 0, 1], [1, 1, -1, 0], [-1, 1, 0, -1], [-1, -1, 1, 0]] as const) {
+    const [px, py] = [x + (cx * l) / 2, y + (cy * h) / 2];
+    ctx.arcTo(px, py, px + dx * r, py + dy * r, r);
+  }
+  ctx.closePath();
+  pincel.preencher('#fff');
+  pincel.contornar(TRACO_MM);
+  pincel.texto(texto, x, y + ETIQUETA_MM.texto * 0.35 * POR_MM, { tamanhoMm: ETIQUETA_MM.texto, peso: 700, alinhar: 'center' });
 }
 
 /** Linha entre o número e o vestígio, quando o número está afastado. */
@@ -261,17 +303,17 @@ function desenharFoto(pincel: Pincel, e: Imagem): void {
 const TRACEJADO = [2.4, 1.6];
 
 function desenharLinha(pincel: Pincel, e: Linha): void {
+  if (e.estilo !== 'traco') return desenharLinhaDoLocal(pincel, e);
   const { ctx } = pincel;
-  const pontos = e.pontos.map((p) => pincel.p(p));
+  const pontos = (e.livre ? e.pontos : pincel.dobrar(caminhoDaLinha(e), false)).map((p) => pincel.p(p));
   const cor = COR_DA_LINHA[e.cor];
   const espessura = LINHA_MM[e.espessura];
   const ponta = (3.2 + espessura * 2.2) * POR_MM;
   const [primeiro, ultimo] = [pontos[0]!, pontos.at(-1)!];
   // A linha termina no meio da ponta da seta, para não aparecer além dela.
-  const recuar = (de: Ponto, para: Ponto): Ponto => soma(para, vezes(direcao(para, de), Math.min(ponta * 0.6, distancia(de, para))));
-  const corpo = [...pontos];
-  if (e.seta !== 'nenhuma') corpo[corpo.length - 1] = recuar(vizinho(pontos, 'fim', ponta), ultimo);
-  if (e.seta === 'ambas') corpo[0] = recuar(vizinho(pontos, 'inicio', ponta), primeiro);
+  let corpo = [...pontos];
+  if (e.seta !== 'nenhuma') corpo = encurtar(corpo, ponta * 0.6);
+  if (e.seta === 'ambas') corpo = encurtar(corpo.reverse(), ponta * 0.6).reverse();
 
   ctx.beginPath();
   ctx.moveTo(corpo[0]!.x, corpo[0]!.y);
@@ -301,10 +343,100 @@ function desenharLinha(pincel: Pincel, e: Linha): void {
   if (e.seta === 'ambas') seta(vizinho(pontos, 'inicio', ponta), primeiro);
 }
 
+/** Tira um pedaço do fim do caminho, sem sumir com ele. */
+function encurtar(pontos: readonly Ponto[], quanto: number): Ponto[] {
+  const lista = [...pontos];
+  let falta = quanto;
+  while (lista.length > 1) {
+    const [a, b] = [lista.at(-2)!, lista.at(-1)!];
+    const d = distancia(a, b);
+    if (d > falta || lista.length === 2) {
+      lista[lista.length - 1] = d > 0 ? sub(b, vezes(direcao(a, b), Math.min(falta, d))) : b;
+      break;
+    }
+    falta -= d;
+    lista.pop();
+  }
+  return lista;
+}
+
 /** Ponto do traço a uma certa distância da ponta: dá a direção da seta mesmo em traço à mão livre. */
 function vizinho(pontos: readonly Ponto[], lado: 'inicio' | 'fim', longe: number): Ponto {
   const lista = lado === 'fim' ? [...pontos].reverse() : pontos;
   return lista.find((p) => distancia(p, lista[0]!) >= longe) ?? lista.at(-1)!;
+}
+
+/** Muro, cerca, defensa, marca de pneu e sulco: têm a largura do local e um desenho próprio. */
+function desenharLinhaDoLocal(pincel: Pincel, e: Linha): void {
+  const { ctx, amb } = pincel;
+  const { mm } = amb;
+  const caminho = caminhoDaLinha(e);
+  const real = pincel.estilo === 'realista';
+  const largura = larguraDaLinha(e, mm);
+  const tracar = (linhas: readonly (readonly Ponto[])[], espessura: number, cor: string = TINTA) => {
+    ctx.beginPath();
+    for (const l of linhas) pincel.caminho(l);
+    pincel.contornar(espessura, cor);
+  };
+  const faixa = (d: number) => {
+    ctx.beginPath();
+    pincel.caminho([...paralela(caminho, d / 2), ...paralela(caminho, -d / 2).reverse()], true);
+  };
+  switch (e.estilo) {
+    case 'muro':
+      faixa(largura);
+      pincel.preencher(real ? '#b8a48b' : '#c9cccb');
+      pincel.contornar(TRACO_FINO_MM * 1.5);
+      // Juntas dos blocos.
+      tracar(aoLongo(caminho, Math.max(0.6, 3.2 * mm)).slice(1, -1).map(({ ponto, direcao: u }) => [soma(ponto, vezes(esquerda(u), largura / 2)), sub(ponto, vezes(esquerda(u), largura / 2))]), TRACO_FINO_MM * 0.8);
+      return;
+    case 'cerca': {
+      tracar([caminho], TRACO_FINO_MM * 1.2, real ? '#5b5148' : TINTA);
+      const x = largura / 2;
+      const marcas = aoLongo(caminho, Math.max(2, 5 * mm));
+      // Moirões cheios e, entre eles, um X, como em planta topográfica.
+      tracar(
+        marcas.slice(0, -1).flatMap(({ ponto, direcao: u }, i) => {
+          const c = meio(ponto, marcas[i + 1]!.ponto);
+          const [a, b] = [vezes(soma(u, esquerda(u)), x * 0.9), vezes(sub(u, esquerda(u)), x * 0.9)];
+          return [[sub(c, a), soma(c, a)], [sub(c, b), soma(c, b)]];
+        }),
+        TRACO_FINO_MM * 1.1,
+        real ? '#5b5148' : TINTA,
+      );
+      for (const { ponto } of marcas) {
+        const q = pincel.p(ponto);
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, 0.42 * POR_MM, 0, Math.PI * 2);
+        pincel.preencher(real ? '#5b4a38' : TINTA);
+      }
+      return;
+    }
+    case 'defensa': {
+      faixa(largura);
+      pincel.preencher(real ? '#aab2b7' : '#fff');
+      pincel.contornar(TRACO_FINO_MM * 1.6);
+      tracar([paralela(caminho, largura * 0.14), paralela(caminho, -largura * 0.14)], TRACO_FINO_MM * 0.9);
+      const l = largura * 0.62;
+      ctx.beginPath();
+      for (const { ponto, direcao: u } of aoLongo(caminho, Math.max(4, 7 * mm))) pincel.caminho(cantosGirados(ponto, l * 0.55, l, grausDe(u)), true);
+      pincel.preencher(COR_DA_PAREDE);
+      return;
+    }
+    case 'pneu':
+      faixa(largura);
+      ctx.globalAlpha = real ? 0.72 : 1;
+      pincel.preencher(real ? '#1f2123' : '#9ba1a5');
+      ctx.globalAlpha = 1;
+      if (!real) tracar([paralela(caminho, largura / 2), paralela(caminho, -largura / 2)], TRACO_FINO_MM * 0.8, '#565c62');
+      tracar([paralela(caminho, largura / 6), paralela(caminho, -largura / 6)], TRACO_FINO_MM * 0.8, real ? '#5a5e61' : '#e9ebea');
+      return;
+    case 'sulco':
+      tracar([-0.5, -0.12, 0.2, 0.5].map((d) => paralela(caminho, largura * d)), TRACO_FINO_MM * 1.1, real ? '#3a3632' : TINTA);
+      return;
+    case 'traco':
+      return;
+  }
 }
 
 function desenharForma(pincel: Pincel, e: Forma): void {
@@ -312,7 +444,20 @@ function desenharForma(pincel: Pincel, e: Forma): void {
   const [l, h] = [e.largura * k, e.altura * k];
   const contorno = () => {
     ctx.beginPath();
-    if (e.forma === 'elipse') ctx.ellipse(0, 0, l / 2, h / 2, 0, 0, Math.PI * 2);
+    if (pincel.estilo === 'mao') {
+      // A linha tremida é calculada na folha; aqui o papel já está girado, e ela volta para o centro da forma.
+      const lista =
+        e.forma === 'elipse'
+          ? Array.from({ length: 48 }, (_, i) => soma(e, girar({ x: (Math.cos((i * Math.PI) / 24) * e.largura) / 2, y: (Math.sin((i * Math.PI) / 24) * e.altura) / 2 }, e.giro)))
+          : cantosGirados(e, e.largura, e.altura, e.giro);
+      const c = pincel.p(e);
+      pincel.dobrar(lista, true).forEach((m, i) => {
+        const q = girar(sub(pincel.p(m), c), -e.giro);
+        if (i === 0) ctx.moveTo(q.x, q.y);
+        else ctx.lineTo(q.x, q.y);
+      });
+      ctx.closePath();
+    } else if (e.forma === 'elipse') ctx.ellipse(0, 0, l / 2, h / 2, 0, 0, Math.PI * 2);
     else ctx.rect(-l / 2, -h / 2, l, h);
   };
   pincel.em(e, e.giro, () => {
@@ -347,6 +492,7 @@ function desenharTexto(pincel: Pincel, e: Texto): void {
       pincel.texto(linha, 0, topo + entrelinha * (i + 0.5) + t.tamanhoMm * 0.35 * POR_MM, {
         tamanhoMm: t.tamanhoMm,
         peso: e.negrito ? 700 : 500,
+        cor: COR_DA_LINHA[e.cor],
         alinhar: 'center',
         halo: true,
       });

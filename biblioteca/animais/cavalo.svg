@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 252" fill="#fff" stroke="#15181b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="#33383d" stroke-width="1.3" data-real="#2f2019" d="M35 214Q28 228 32 246Q36 252 40 246Q44 228 37 214Z"/>
+  <path data-real="#7a4a2b" data-pintura="sim" d="M36 84Q50 88 56 106Q62 128 60 156Q62 188 54 206Q46 218 36 218Q26 218 18 206Q10 188 12 156Q10 128 16 106Q22 88 36 84Z"/>
+  <path data-real="#7a4a2b" data-pintura="sim" d="M36 104Q26 100 25 84L28 46H44L47 84Q46 100 36 104Z"/>
+  <path data-real="#7a4a2b" data-pintura="sim" d="M36 50Q27 50 26 40Q25 20 30 8Q36 1 42 8Q47 20 46 40Q45 50 36 50Z"/>
+  <path stroke-width="1.3" data-real="#7a4a2b" data-pintura="sim" d="M29 45Q22 48 23 58Q30 57 33 50Z"/>
+  <g transform="translate(72 0) scale(-1 1)">
+    <path stroke-width="1.3" data-real="#7a4a2b" data-pintura="sim" d="M29 45Q22 48 23 58Q30 57 33 50Z"/>
+  </g>
+  <path fill="#33383d" stroke-width="1.3" data-real="#2f2019" d="M34 44Q33 70 34 106Q36 110 38 106Q39 70 38 44Z"/>
+  <path fill="none" stroke-width="1.3" d="M33 9V11M39 9V11M36 114V200"/>
+</svg>

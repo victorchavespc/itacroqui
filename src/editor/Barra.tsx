@@ -48,7 +48,7 @@ function ferramentas(e: EstadoDoEditor, larga: boolean): Botao[] {
     if (tipo !== 'veiculo') lista.push(texto);
     lista.push({ icone: 'desenho', nome: 'Desenho', fazer: () => abrirPainel('desenho'), aceso: desenhando || painel === 'desenho' });
   }
-  const noMais = painel === 'mais' || painel === 'calibrar' || ferramenta === 'calibrar' || (ferramenta === 'ponto-fixo' && tipo !== 'via') || painel === 'escala' || painel === 'comodo' || (!larga && (desenhando || painel === 'desenho'));
+  const noMais = painel === 'mais' || painel === 'calibrar' || ferramenta === 'calibrar' || (ferramenta === 'ponto-fixo' && tipo !== 'via') || painel === 'escala' || painel === 'comodo' || painel === 'grade' || painel === 'girar' || painel === 'dados' || (!larga && (desenhando || painel === 'desenho'));
   lista.push({ icone: 'mais', nome: 'Mais', fazer: () => abrirPainel('mais'), aceso: noMais });
   return lista;
 }
