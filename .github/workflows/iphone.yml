@@ -18,7 +18,7 @@ jobs:
   iphone:
     name: ${{ matrix.aparelho }}, iOS ${{ matrix.sistema }}
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 70
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

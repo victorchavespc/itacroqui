@@ -76,7 +76,13 @@ const mirar = (que: Alvo, nome: string) =>
         await parado();
         const m = meio();
         if (m.y < vv.offsetTop + 4 || m.y > vv.offsetTop + vv.height - 4 || m.x < 4 || m.x > innerWidth - 4) {
-          e.scrollIntoView({ block: 'center', inline: 'center' });
+          // Rola só o que o dedo rolaria: `scrollIntoView` empurra também o que está em volta.
+          for (let a = e.parentElement; a; a = a.parentElement) {
+            const { overflowX, overflowY } = getComputedStyle(a);
+            const c = a.getBoundingClientRect();
+            if (/auto|scroll/.test(overflowY)) a.scrollTop += meio().y - (c.y + c.height / 2);
+            if (/auto|scroll/.test(overflowX)) a.scrollLeft += meio().x - (c.x + c.width / 2);
+          }
           await parado();
         }
         const p = meio();
@@ -231,6 +237,14 @@ async function captura(nome: string): Promise<void> {
   await aparelho.captura(`${PASTA}/${String(++numero).padStart(2, '0')}-${nome}.png`).catch((e: unknown) => console.log(`  sem captura ${nome}: ${String(e).slice(0, 160)}`));
 }
 
+/** Área que o dedo não rola tem de ficar parada: se rolar, o desenho sai da tela e não volta. */
+async function nadaEmpurrado(): Promise<void> {
+  const empurrado = await naPagina(() =>
+    [...document.querySelectorAll('*')].filter((e) => e.scrollTop > 0 && !(e instanceof HTMLTextAreaElement) && !/auto|scroll/.test(getComputedStyle(e).overflowY)).map((e) => `${e.tagName}.${e.className} ${e.scrollTop}`),
+  );
+  conferir(empurrado.length === 0, `saiu do lugar: ${empurrado.join(', ')}`);
+}
+
 const resultados: { nome: string; erro?: string }[] = [];
 async function passo(nome: string, f: () => Promise<string | void>): Promise<void> {
   // O primeiro passo descobre onde a página começa na tela: sempre roda.
@@ -244,7 +258,7 @@ async function passo(nome: string, f: () => Promise<string | void>): Promise<voi
     erros.length = 0;
     try {
       nota = (await f()) ?? '';
-      await naPagina(() => 0);
+      await nadaEmpurrado();
       if (erros.length > 0) erro = `erro na página: ${erros.join(' | ').slice(0, 600)}`;
     } catch (e) {
       erro = `${e instanceof Error ? e.message : String(e)}${erros.length > 0 ? ` | na página: ${erros.join(' | ')}` : ''}`.slice(0, 900);
@@ -327,6 +341,25 @@ try {
     const { largura } = v!.medidas as { largura?: { tipo: string; valor: number; casas: number } };
     conferir(largura?.tipo === 'aferida' && largura.valor === 8.1 && largura.casas === 2, `medida guardada: ${JSON.stringify(v!.medidas)}`);
     await tocar('botao', 'Pronto');
+  });
+
+  await passo('pular de campo com as setas do teclado não empurra o desenho', async () => {
+    await criarCruzamento();
+    const [v] = await elementos('via');
+    await aparelho.tocar(await lugar(v!.x + 6, v!.y));
+    await tocar('botao', 'Editar');
+    const campos = await naPagina(async () => {
+      const todos = [...document.querySelectorAll<HTMLElement>('.gaveta input:not([type=radio], [type=checkbox]), .gaveta textarea')];
+      for (const e of todos) {
+        e.focus();
+        await new Promise((ok) => setTimeout(ok, 400));
+      }
+      return todos.length;
+    });
+    conferir(campos > 2, `só ${campos} campos`);
+    await captura('setas-do-teclado');
+    await nadaEmpurrado();
+    return `${campos} campos`;
   });
 
   await passo('arrastar com o dedo', async () => {
@@ -529,15 +562,13 @@ try {
 
   // Aqui ninguém segura o arquivo, para ver o que o próprio iPhone mostra.
   let exportar = '';
-  await passo('preparar o croqui para salvar de verdade', async () => {
-    await criarCruzamento();
-    exportar = await naPagina(() => `${location.hash}/exportar`);
-    await tocar('botao', 'Exportar');
-    await semVaos();
-  });
   for (const [botao, nome] of [['Salvar PNG', 'png'], ['Salvar PDF', 'pdf'], ['Compartilhar', 'compartilhar']] as const) {
     if (botao === 'Compartilhar' && modelo === 'ensaio') continue;
     await passo(`o que o iPhone mostra em “${botao}”`, async () => {
+      if (!exportar) {
+        await criarCruzamento();
+        exportar = await naPagina(() => `${location.hash}/exportar`);
+      }
       const antiga = paginaAberta();
       await aparelho.fecharNavegador().catch(() => {});
       await aparelho.abrir(`${SITE}?vez=${++vezes}&de-verdade${exportar}`);

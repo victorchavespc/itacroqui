@@ -106,3 +106,16 @@ test('veículo: as vistas entram juntas, com as medidas totais digitadas', async
   expect((await elementos(page, 'cota')).map((c) => c.medida)).toEqual(expect.arrayContaining([{ tipo: 'aferida', valor: 2.04, casas: 2 }]));
   await exportarEmEscala(page);
 });
+
+test('ir a um campo do fim do painel rola só o painel, e o desenho fica no lugar', async ({ page }) => {
+  await criarVia(page, 'Cruzamento', { 'Largura da pista': '8,10', 'Largura da transversal': '7,00' });
+  const [v] = await elementos(page, 'via');
+  await tocar(page, v!.x + 6, v!.y);
+  await editar(page);
+  const topo = () => page.locator('.palco').evaluate((e) => e.getBoundingClientRect().top);
+  const antes = await topo();
+  // O Safari centraliza o campo ao pular com as setas do teclado; aqui se pede o mesmo ao navegador.
+  await page.locator('.conteudo input, .conteudo button').last().evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  expect(await page.locator('.conteudo').evaluateAll((es) => Math.max(...es.map((e) => e.scrollTop)))).toBeGreaterThan(0);
+  expect(await topo()).toBe(antes);
+});

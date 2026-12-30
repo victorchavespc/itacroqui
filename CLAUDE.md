@@ -3,7 +3,7 @@
 Site para peritos criminais desenharem croquis de laudos periciais, em português do Brasil.
 O usuário não sabe usar CAD: em 5 minutos, sem tutorial, sai um croqui pronto para o Word.
 
-O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em português, sem jargão.
+O dono do projeto acompanha e testa **só pelo celular**, e não tem iPhone. Escreva para ele em português, sem jargão.
 
 ## Regras que não podem ser quebradas
 
@@ -123,6 +123,9 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
 **Técnica**
 - iPhone com iOS 15.4 em diante. O `tsconfig.json` acusa métodos de lista mais novos (`toSorted`, `findLast`),
   mas não acusa `ctx.roundRect` nem `structuredClone`: não usar.
+- Defeitos que só o Safari mostrou: `fieldset` abre um vão (usar `Grupo`, de `src/comum/campos.tsx`); o corretor do
+  teclado troca a busca e engole o toque seguinte (campo curto leva `SEM_CORRETOR`); área com `overflow: hidden` ainda
+  rola sozinha e leva o desenho embora (`clip`, em `src/estilo.css`).
 - O site publicado leva uma política de segurança (em `vite.config.ts`) que barra qualquer endereço de fora e
   proíbe `eval`. Em desenvolvimento ela não existe: conferir no site pronto (`npm run e2e` já faz isso).
 
@@ -154,6 +157,8 @@ site com um roteiro curto de teste e **parar** para o dono testar.
 - `src/telas`: início, novo croqui, exportar, vista em 3D, ajuda.
 - `testes/exemplos`: croquis salvos em fases anteriores, sem dado de caso real.
 - `testes/e2e`: croquis montados no navegador. Um ponto do desenho é achado na tela por `data-origem`, em `.mesa`.
+- `testes/iphone`: o mesmo roteiro num iPhone simulado pela Apple (toque pela ferramenta AXe, num Mac do GitHub) e, como
+  ensaio, no Chromium. O toque às vezes é recusado pela ferramenta, não pelo site: ler o registro antes de concluir.
 - `biblioteca`: símbolos e cômodos prontos, embutidos no site na publicação (nenhum símbolo é buscado
   depois, então nenhum falta na imagem por causa da internet). Como incluir: `biblioteca/LEIA-ME.md`.
 
@@ -164,6 +169,8 @@ Nomes do domínio em português (parede, vestigio, cota, folha), no código e na
 - `npm run dev`: abre o site em desenvolvimento.
 - `npm test`: testes dos cálculos.
 - `npm run e2e`: monta croquis no navegador, em tela de celular e de computador.
+- `node testes/iphone/simulador.ts ensaio`, depois de `npx vite build`: ensaia aqui o roteiro do iPhone. No GitHub é o fluxo
+  "iPhone simulado", que roda a cada envio a um ramo `claude/`; um envio novo cancela o que estiver rodando.
 - `npm run verificar`: lint, tipos, testes e build. Rodar antes de cada push.
 
 `@playwright/test` fica fixo na versão 1.63.0, a que funciona com o navegador já instalado no ambiente

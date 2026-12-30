@@ -191,8 +191,11 @@ export async function elementos<T extends Elemento['tipo']>(page: Page, tipo: T)
   return (await guardado(page)).elementos.filter((e): e is Extract<Elemento, { tipo: T }> => e.tipo === tipo);
 }
 
-/** Espera o salvamento automático alcançar o que se vê na tela. */
-export const quando = <T>(ler: () => Promise<T>) => expect.poll(ler, { timeout: 5000 });
+/**
+ * Espera o salvamento automático alcançar o que se vê na tela. O objeto que ainda não foi guardado faz a leitura falhar:
+ * é só tentar de novo, e o motivo aparece se ele nunca chegar.
+ */
+export const quando = <T>(ler: () => Promise<T>) => expect.poll(() => ler().catch((e: unknown) => `ainda não: ${String(e)}`), { timeout: 5000 });
 
 // ---------------------------------------------------------------- arquivos
 

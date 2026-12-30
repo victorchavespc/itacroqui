@@ -58,6 +58,15 @@ function naChegada(): void {
     antes(...a);
   };
 
+  // Um pontinho que pisca no canto: com a tela toda parada, a ferramenta acha que perdeu a imagem e recusa o toque.
+  addEventListener('DOMContentLoaded', () => {
+    const ponto = document.createElement('i');
+    ponto.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;z-index:99999;pointer-events:none';
+    document.documentElement.append(ponto);
+    let vez = 0;
+    setInterval(() => (ponto.style.background = ++vez % 2 ? '#ccc' : '#eee'), 200);
+  });
+
   // Só escuta: não muda o que o toque faz.
   const anotar = (tipo: string, x: number, y: number, e: Event) =>
     piloto.toques.push({ tipo, x, y, quando: e.timeStamp, noAlvo: !!piloto.alvo?.contains(e.target as Node) });

@@ -44,8 +44,9 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
   const { udid } = achado;
   const axe = (...a: string[]) => rodar('axe', [...a, '--udid', udid]);
   /** Repete só quando o AXe garante que nada chegou à tela. Na dúvida segue: quem diz se o toque valeu é a página. */
-  let tropecos = 0;
+  let [tropecos, gestos, recusas] = [0, 0, 0];
   const dedo = async (...a: string[]): Promise<void> => {
+    gestos++;
     for (let vez = 1; ; vez++) {
       // Uma vez sim, outra não, pede o motivo detalhado da recusa.
       const detalhado = vez % 2 === 0;
@@ -63,7 +64,8 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
           tropecos++;
           return;
         }
-        if (vez === 14 || (!trava && !detalhado && !/No input was sent|busy/i.test(motivo))) throw new Error(`AXe ${a[0]} (${vez} vezes): ${motivo.slice(0, 300)}`, { cause: e });
+        recusas++;
+        if (vez === 30 || (!trava && !detalhado && !/No input was sent|busy/i.test(motivo))) throw new Error(`AXe ${a[0]} (${vez} vezes): ${motivo.slice(0, 300)}`, { cause: e });
         await esperar(1500);
       }
     }
@@ -93,7 +95,10 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
     escrito: () => axe('describe-ui'),
     fecharNavegador: async () => void (await simctl('terminate', udid, 'com.apple.mobilesafari')),
     tropecos: () => tropecos,
-    fechar: async () => void (await simctl('shutdown', udid)),
+    fechar: async () => {
+      console.log(`AXe: ${gestos} gestos, ${recusas} recusas, ${tropecos} largados no meio`);
+      await simctl('shutdown', udid);
+    },
   };
 }
 
