@@ -1,0 +1,47 @@
+name: iPhone simulado
+
+# Usa o site no Safari dos iPhones simulados pela Apple. É o que mais se aproxima do aparelho de verdade.
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    name: ${{ matrix.aparelho }}, iOS ${{ matrix.sistema }}
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - aparelho: iPhone SE (3rd generation)
+            sistema: '18.5'
+            mac: macos-15
+          - aparelho: iPhone 17
+            sistema: '26'
+            mac: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vite build --logLevel warn
+      - run: sudo safaridriver --enable
+      - run: node testes/iphone/simulador.ts "${{ matrix.aparelho }}" "${{ matrix.sistema }}"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: capturas-${{ matrix.mac }}
+          path: capturas-iphone
+          retention-days: 7
