@@ -38,6 +38,20 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
   if (!achado) throw new Error(`Não há ${modelo} com iOS ${sistema}. Há: ${lista.map((d) => `${d.modelo} ${d.versao}`).join('; ')}`);
   const { udid } = achado;
   const axe = (...a: string[]) => rodar('axe', [...a, '--udid', udid]);
+  /** Repete só quando o AXe garante que nada chegou à tela. Na dúvida segue: quem diz se o toque valeu é a página. */
+  const dedo = async (...a: string[]): Promise<void> => {
+    for (let vez = 1; ; vez++) {
+      try {
+        return void (await axe(...a));
+      } catch (e) {
+        const motivo = String(e).replace(/\s+/g, ' ').slice(0, 300);
+        console.log(`  AXe (${vez}): ${motivo}`);
+        if (/Some input may have been sent/.test(motivo)) return;
+        if (!/No input was sent/.test(motivo) || vez === 8) throw e;
+        await esperar(1000);
+      }
+    }
+  };
   await simctl('boot', udid).catch(() => '');
   await simctl('bootstatus', udid, '-b');
   return {
@@ -53,10 +67,10 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
         }
       }
     },
-    tocar: async (p) => void (await axe('tap', '-x', xy(p)[0], '-y', xy(p)[1])),
-    arrastar: async (de, para) => void (await axe('draw', xy(de).join(','), xy(para).join(','), '--duration', '1')),
-    pinca: async (c, raio, escala) => void (await axe('gesture', 'pinch', '-x', xy(c)[0], '-y', xy(c)[1], '--radius', String(raio), '--scale', String(escala))),
-    digitar: async (texto) => void (await axe('type', texto)),
+    tocar: (p) => dedo('tap', '-x', xy(p)[0], '-y', xy(p)[1]),
+    arrastar: (de, para) => dedo('draw', xy(de).join(','), xy(para).join(','), '--duration', '1'),
+    pinca: (c, raio, escala) => dedo('gesture', 'pinch', '-x', xy(c)[0], '-y', xy(c)[1], '--radius', String(raio), '--scale', String(escala)),
+    digitar: (texto) => dedo('type', texto),
     captura: async (arquivo) => void (await simctl('io', udid, 'screenshot', arquivo)),
     aparencia: async (qual) => void (await simctl('ui', udid, 'appearance', qual)),
     escrito: () => axe('describe-ui'),

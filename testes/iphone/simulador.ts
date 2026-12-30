@@ -121,22 +121,22 @@ async function tocar(que: Alvo, nome: string): Promise<void> {
 
 async function digitar(campo: string, texto: string): Promise<void> {
   await tocar('campo', campo);
-  await ate('o cursor no campo', () =>
-    naPagina(() => {
-      const e = document.activeElement;
-      if (!(e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement)) return false;
-      e.select();
-      return true;
-    }),
-  );
-  await aparelho.digitar(texto);
-  await ate(`“${texto}” em “${campo}”`, () =>
-    naPagina((t: string) => {
-      const e = document.activeElement as HTMLInputElement;
-      if (e.value !== t) throw new Error(`está escrito “${e.value}”`);
-      return true;
-    }, texto),
-  );
+  for (let vez = 1; ; vez++) {
+    await ate('o cursor no campo', () =>
+      naPagina(() => {
+        const e = document.activeElement;
+        if (!(e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement)) return false;
+        e.select();
+        return true;
+      }),
+    );
+    await aparelho.digitar(texto);
+    const escrito = () => naPagina(() => (document.activeElement as HTMLInputElement).value);
+    if (await ate('o texto', async () => (await escrito()) === texto, 4000).catch(() => false)) return;
+    console.log(`  em “${campo}” ficou “${await escrito()}” (${vez})`);
+    if (vez === 3) throw new Error(`digitou “${texto}” em “${campo}” e ficou “${await escrito()}”`);
+    repetidos++;
+  }
 }
 
 /** Lugar na tela de um ponto do desenho, em metros. */
