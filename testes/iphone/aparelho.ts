@@ -69,7 +69,8 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
           tropecos++;
           return;
         }
-        if (/could not establish simulator input|Command failed: axe/i.test(motivo)) {
+        // Recusa sempre vem explicada; sem explicação nenhuma, o programa caiu.
+        if (/could not establish simulator input/i.test(motivo) || !`${stdout}${stderr}`.trim()) {
           quebrou = true;
           tropecos++;
           throw new Error(`a ferramenta de toque quebrou: ${motivo.slice(0, 300)}`, { cause: e });
