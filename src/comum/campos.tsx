@@ -262,6 +262,22 @@ export function Interruptor({ rotulo, detalhe, ligado, aoMudar }: { rotulo: stri
   );
 }
 
+/**
+ * Campos sob um rótulo. Sem `fieldset`: no Safari do iPhone, quando a prévia de cima muda de tamanho, ele pode abrir
+ * um vão da altura do rótulo.
+ */
+export function Grupo({ rotulo, classe = 'grupo', papel = 'group', children }: { rotulo: string; classe?: string; papel?: 'group' | 'radiogroup'; children: ReactNode }) {
+  const id = useId();
+  return (
+    <div className={classe} role={papel} aria-labelledby={id}>
+      <p id={id} className="rotulo">
+        {rotulo}
+      </p>
+      {children}
+    </div>
+  );
+}
+
 /** Uma escolha entre poucas opções, todas à vista. */
 export function Escolha<T extends string>({
   rotulo,
@@ -276,8 +292,7 @@ export function Escolha<T extends string>({
 }) {
   const nome = useId();
   return (
-    <fieldset className="escolha">
-      <legend>{rotulo}</legend>
+    <Grupo rotulo={rotulo} classe="escolha" papel="radiogroup">
       <div>
         {opcoes.map(([id, texto]) => (
           <label key={id} className={id === valor ? 'marcada' : undefined}>
@@ -286,7 +301,7 @@ export function Escolha<T extends string>({
           </label>
         ))}
       </div>
-    </fieldset>
+    </Grupo>
   );
 }
 

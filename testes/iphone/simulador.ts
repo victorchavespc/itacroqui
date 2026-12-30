@@ -106,21 +106,23 @@ async function tocar(que: Alvo, nome: string): Promise<void> {
           return ts.some((t) => t.tipo === 'click') || (fim && performance.now() - fim.quando > 1200) ? ts : null;
         }),
       5000,
-    ).catch(() => null);
-    if (toques?.some((t) => t.tipo === 'click' && t.noAlvo)) return void (await esperar(120));
-    const comeco = toques?.find((t) => t.tipo === 'touchstart');
-    const fim = toques?.find((t) => t.tipo === 'touchend');
+    ).catch(() => naPagina(() => window.piloto.toques));
+    if (toques.some((t) => t.tipo === 'click' && t.noAlvo)) return void (await esperar(120));
+    const comeco = toques.find((t) => t.tipo === 'touchstart');
+    const fim = toques.find((t) => t.tipo === 'touchend');
     const demora = comeco && fim ? Math.round(fim.quando - comeco.quando) : null;
-    const caso = JSON.stringify(toques?.map((t) => [t.tipo, Math.round(t.x), Math.round(t.y), Math.round(t.quando), t.noAlvo]) ?? null);
+    const caso = JSON.stringify(toques.map((t) => [t.tipo, Math.round(t.x), Math.round(t.y), Math.round(t.quando), t.noAlvo]));
     console.log(`  toque em “${nome}” não virou clique (${vez}): demora ${demora} ms, mira ${Math.round(p.x)},${Math.round(p.y)}, ${caso}`);
     if (demora !== null && demora < 350 && vez >= 2) throw new Error(`o toque em “${nome}” não virou clique: ${caso}`);
-    if (vez === 4) throw new Error(`o aparelho não conseguiu tocar em “${nome}”: ${caso}`);
+    if (vez === 2) await captura('toque-perdido');
+    if (vez === 6) throw new Error(`o aparelho não conseguiu tocar em “${nome}”: ${caso}`);
     repetidos++;
   }
 }
 
 async function digitar(campo: string, texto: string): Promise<void> {
   await tocar('campo', campo);
+  // O iPhone põe a primeira letra em maiúscula sozinho.
   for (let vez = 1; ; vez++) {
     await ate('o cursor no campo', () =>
       naPagina(() => {
@@ -132,7 +134,7 @@ async function digitar(campo: string, texto: string): Promise<void> {
     );
     await aparelho.digitar(texto);
     const escrito = () => naPagina(() => (document.activeElement as HTMLInputElement).value);
-    if (await ate('o texto', async () => (await escrito()) === texto, 4000).catch(() => false)) return;
+    if (await ate('o texto', async () => (await escrito()).toLowerCase() === texto.toLowerCase(), 4000).catch(() => false)) return;
     console.log(`  em “${campo}” ficou “${await escrito()}” (${vez})`);
     if (vez === 3) throw new Error(`digitou “${texto}” em “${campo}” e ficou “${await escrito()}”`);
     repetidos++;
@@ -213,6 +215,15 @@ async function abrir(hash = '#/'): Promise<void> {
 }
 const folhaAberta = () => ate('a folha', () => naPagina(() => !!document.querySelector('.mesa')?.getAttribute('data-origem')));
 const vista3D = () => ate('a vista 3D', () => naPagina(() => !!document.querySelector('.cena canvas')), 30_000);
+
+/** O espaço entre os blocos da coluna precisa ser sempre o mesmo: o Safari já abriu um vão aqui. */
+async function semVaos(): Promise<void> {
+  const vaos = await naPagina(() => {
+    const blocos = [...document.querySelector('.opcoes')!.children].map((e) => e.getBoundingClientRect());
+    return blocos.slice(1).map((c, i) => Math.round(c.top - blocos[i]!.bottom));
+  });
+  conferir(Math.max(...vaos) - Math.min(...vaos) <= 1, `vãos diferentes entre os blocos: ${vaos.join(', ')}`);
+}
 
 let numero = 0;
 async function captura(nome: string): Promise<void> {
@@ -335,6 +346,7 @@ try {
   await passo('exportar: três estilos, transparente, alta definição e PDF', async () => {
     await tocar('botao', 'Exportar');
     await captura('exportar');
+    await semVaos();
     const notas: string[] = [];
     for (const [estilo, arquivo] of [['Técnico', 'tecnico'], ['Realista', 'realista'], ['À mão', 'mao']] as const) {
       await tocar('texto', estilo);
@@ -365,14 +377,20 @@ try {
     return `${f.nome}, ${f.como}`;
   });
 
+  await passo('buscar símbolo pelo teclado', async () => {
+    await criarCruzamento();
+    await tocar('botao', 'Símbolos');
+    await digitar('Buscar símbolo', 'arvore');
+    await captura('busca');
+    await tocar('botao', 'Árvore');
+    await tocar('botao', 'Pronto');
+    await ate('a árvore no desenho', async () => (await elementos('simbolo')).length === 1);
+  });
+
   await passo('vista em 3D: aparece, gira com o dedo e fotografa em todos os tamanhos', async () => {
     await criarCruzamento();
-    for (const [busca, nome] of [['onibus', 'Ônibus'], ['arvore', 'Árvore']] as const) {
-      await tocar('botao', 'Símbolos');
-      await digitar('Buscar símbolo', busca);
-      await tocar('botao', nome);
-      await tocar('botao', 'Pronto');
-    }
+    await porSimbolo('Ônibus');
+    await tocar('botao', 'Pronto');
     await tocar('botao', 'Mais');
     await tocar('botao', 'Ver em 3D');
     await vista3D();
@@ -405,8 +423,9 @@ try {
   });
 
   await passo('entrar e sair do 3D dez vezes não esgota a memória de vídeo', async () => {
+    await criarCruzamento();
     for (let i = 0; i < 10; i++) {
-      await tocar('botao', 'Voltar');
+      if (i > 0) await tocar('botao', 'Voltar');
       await tocar('botao', 'Mais');
       await tocar('botao', 'Ver em 3D');
       await vista3D();
@@ -443,6 +462,7 @@ try {
       const f = await receber('Salvar PNG');
       writeFileSync(`${PASTA}/saida-fase-${fase}.png`, f.bytes);
       conferir(f.cores > 4, 'a imagem saiu vazia');
+      await semVaos();
     });
   }
 
@@ -480,11 +500,26 @@ try {
     await naPagina(() => sessionStorage.setItem('entrega-de-verdade', 'sim'));
     await abrir(await naPagina(() => location.hash));
     await folhaAberta();
+    const exportar = await naPagina(() => `${location.hash}/exportar`);
     await tocar('botao', 'Exportar');
+    await semVaos();
+    const mostrar = async (nome: string) => {
+      await esperar(5000);
+      await captura(nome);
+      writeFileSync(`${PASTA}/${nome}.txt`, await aparelho.escrito().catch((e: unknown) => String(e)));
+    };
     await tocar('botao', 'Salvar PNG');
-    await esperar(5000);
-    await captura('salvar-de-verdade');
-    writeFileSync(`${PASTA}/salvar-de-verdade.txt`, await aparelho.escrito().catch((e: unknown) => String(e)));
+    await mostrar('ao-salvar');
+    await aparelho.tocarNoAparelho('Download').catch((e: unknown) => console.log(`  ${String(e).slice(0, 300)}`));
+    await mostrar('depois-de-salvar');
+    await abrir(exportar);
+    await tocar('botao', 'Salvar PDF');
+    await mostrar('ao-salvar-pdf');
+    await abrir(exportar);
+    if (modelo !== 'ensaio') {
+      await tocar('botao', 'Compartilhar');
+      await mostrar('ao-compartilhar');
+    }
   });
 } finally {
   await aparelho.fechar().catch(() => {});

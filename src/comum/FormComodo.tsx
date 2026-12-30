@@ -6,7 +6,7 @@ import { type Base, montarComodo, type MedidasDoComodo } from '../dominio/bases.
 import { ajustarAoDesenho, criarCroqui, inserir } from '../dominio/croqui.ts';
 import { lerMedida } from '../dominio/numeros.ts';
 import type { Croqui } from '../dominio/tipos.ts';
-import { CampoDeMedidaNova, Interruptor } from './campos.tsx';
+import { CampoDeMedidaNova, Grupo, Interruptor } from './campos.tsx';
 import { FolhaPronta } from './FolhaPronta.tsx';
 
 /** Croqui novo com um cômodo pronto. Só tem escala quando as medidas foram digitadas. */
@@ -68,13 +68,12 @@ export function FormComodo({
           <FolhaPronta croqui={modelo} descricao={`Planta de ${escolhida.nome}`} />
         </div>
       )}
-      <fieldset className="grupo">
-        <legend>Medidas internas, de parede a parede</legend>
+      <Grupo rotulo="Medidas internas, de parede a parede">
         <div className="dupla">
           <CampoDeMedidaNova rotulo="Largura" texto={largura} aoMudar={setLargura} exemplo="ex.: 4,20" erro={erro(largura, l)} />
           <CampoDeMedidaNova rotulo="Comprimento" texto={comprimento} aoMudar={setComprimento} exemplo="ex.: 3,15" erro={erro(comprimento, c)} />
         </div>
-      </fieldset>
+      </Grupo>
       {escolhida.moveis.length > 0 && <Interruptor rotulo="Colocar móveis comuns" detalhe="Depois é só arrastar ou apagar" ligado={comMoveis} aoMudar={setComMoveis} />}
       <button
         className="principal"

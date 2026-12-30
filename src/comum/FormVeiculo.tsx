@@ -6,7 +6,7 @@ import { ajustarAoDesenho, criarCroqui, inserir } from '../dominio/croqui.ts';
 import { lerMedida } from '../dominio/numeros.ts';
 import type { Croqui } from '../dominio/tipos.ts';
 import { medidasDasVistas, type MedidaDoVeiculo, type MedidasDoVeiculo, montarVeiculo, NOME_DA_VISTA, type Veiculo, type Vista, VISTAS } from '../dominio/veiculos.ts';
-import { CampoDeMedidaNova } from './campos.tsx';
+import { CampoDeMedidaNova, Grupo } from './campos.tsx';
 import { FolhaPronta } from './FolhaPronta.tsx';
 
 export function croquiDoVeiculo(veiculo: Veiculo, vistas: readonly Vista[], medidas: MedidasDoVeiculo, titulo: string): Croqui {
@@ -56,8 +56,7 @@ export function FormVeiculo({ aoCriar, antes }: { aoCriar: (veiculo: Veiculo, vi
       <div className="previa larga">
         <FolhaPronta croqui={modelo} descricao={`Vistas de ${escolhido.nome}`} />
       </div>
-      <fieldset className="grupo">
-        <legend>Vistas</legend>
+      <Grupo rotulo="Vistas">
         <div className="chips miudos">
           {VISTAS.map((v) => (
             <button key={v} aria-pressed={vistas.includes(v)} onClick={() => alternar(v)}>
@@ -65,16 +64,15 @@ export function FormVeiculo({ aoCriar, antes }: { aoCriar: (veiculo: Veiculo, vi
             </button>
           ))}
         </div>
-      </fieldset>
-      <fieldset className="grupo">
-        <legend>Medidas totais, de ponta a ponta</legend>
+      </Grupo>
+      <Grupo rotulo="Medidas totais, de ponta a ponta">
         <div className="tripla">
           {campos.map((campo) => (
             <CampoDeMedidaNova key={campo} rotulo={NOME[campo]} texto={textos[campo] ?? ''} aoMudar={(t) => setTextos({ ...textos, [campo]: t })} exemplo={EXEMPLO[campo]} erro={erro(campo)} />
           ))}
         </div>
         <p className="nota">A largura conta os retrovisores ou o guidão.</p>
-      </fieldset>
+      </Grupo>
       <button className="principal" onClick={() => (campos.every((c) => medidas[c]) ? aoCriar(escolhido, vistas, medidas) : setCobrar(true))}>
         Usar estas medidas
       </button>

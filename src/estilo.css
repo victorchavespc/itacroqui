@@ -78,8 +78,7 @@ body {
 h1,
 h2,
 p,
-ul,
-fieldset {
+ul {
   margin: 0;
   padding: 0;
 }
@@ -96,14 +95,6 @@ h1 {
 h2 {
   font-size: 17px;
   line-height: 1.25;
-}
-
-fieldset {
-  border: 0;
-}
-
-legend {
-  padding: 0;
 }
 
 button,
@@ -508,7 +499,7 @@ button:disabled {
   line-height: 1.25;
 }
 
-.grupo legend {
+.grupo > .rotulo {
   font-weight: 700;
   margin-bottom: 8px;
 }
@@ -640,7 +631,7 @@ button:disabled {
   background: var(--amarelo);
 }
 
-.escolha legend {
+.escolha > .rotulo {
   font-weight: 600;
   margin-bottom: 6px;
 }

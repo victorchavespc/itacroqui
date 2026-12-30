@@ -1,6 +1,7 @@
 // O aparelho onde o site é usado. No Mac do GitHub, um iPhone simulado pela Apple, tocado pela tela com o AXe
 // (github.com/cameroncooke/AXe): o Safari não sabe que é um teste. Fora do Mac, um ensaio no Chromium.
 import { execFile } from 'node:child_process';
+import { rm } from 'node:fs/promises';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
@@ -18,6 +19,8 @@ export interface Aparelho {
   digitar: (texto: string) => Promise<void>;
   captura: (arquivo: string) => Promise<void>;
   aparencia: (qual: 'light' | 'dark') => Promise<void>;
+  /** Toca num botão do próprio aparelho, fora da página. */
+  tocarNoAparelho: (rotulo: string) => Promise<void>;
   /** Tudo o que está escrito na tela, inclusive nos menus do aparelho. */
   escrito: () => Promise<string>;
   fechar: () => Promise<void>;
@@ -49,8 +52,12 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
         const { message = '', stdout = '', stderr = '' } = e as { message?: string; stdout?: string; stderr?: string };
         const motivo = `${stdout} ${stderr || message}`.replace(/\s+/g, ' ').trim();
         if (vez <= 4) console.log(`  AXe ${a[0]} (${vez}): ${motivo.slice(0, 700)}`);
-        if (/Some input may have been sent|inputFailed/.test(motivo)) return;
-        if (vez === 14 || (!detalhado && !/No input was sent|busy/i.test(motivo))) throw new Error(`AXe ${a[0]} (${vez} vezes): ${motivo.slice(0, 300)}`, { cause: e });
+        // Quando não sabe se o dedo saiu da tela, o AXe trava até alguém conferir e apagar esta anotação. Quem confere é
+        // o próprio roteiro: a página registra cada toque.
+        const trava = /delete (\/\S+\.quarantine\.json)/.exec(motivo)?.[1];
+        if (trava) await rm(trava, { force: true });
+        else if (/Some input may have been sent|inputFailed/.test(motivo)) return;
+        if (vez === 14 || (!trava && !detalhado && !/No input was sent|busy/i.test(motivo))) throw new Error(`AXe ${a[0]} (${vez} vezes): ${motivo.slice(0, 300)}`, { cause: e });
         await esperar(1500);
       }
     }
@@ -77,6 +84,7 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
     digitar: (texto) => dedo('type', texto),
     captura: async (arquivo) => void (await simctl('io', udid, 'screenshot', arquivo)),
     aparencia: async (qual) => void (await simctl('ui', udid, 'appearance', qual)),
+    tocarNoAparelho: (rotulo) => dedo('tap', '--label', rotulo),
     escrito: () => axe('describe-ui'),
     fechar: async () => void (await simctl('shutdown', udid)),
   };
@@ -104,6 +112,7 @@ export async function ensaio(): Promise<Aparelho> {
     digitar: (texto) => p.keyboard.type(texto),
     captura: async (path) => void (await p.screenshot({ path })),
     aparencia: (colorScheme) => p.emulateMedia({ colorScheme }),
+    tocarNoAparelho: async () => {},
     escrito: () => p.locator('body').innerText(),
     fechar: () => b.close(),
   };

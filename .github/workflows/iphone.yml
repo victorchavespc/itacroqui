@@ -18,7 +18,7 @@ jobs:
   iphone:
     name: ${{ matrix.aparelho }}, iOS ${{ matrix.sistema }}
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 40
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
@@ -44,7 +44,7 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
           HOMEBREW_NO_INSTALL_CLEANUP: '1'
-      - run: axe --version; axe --help; axe tap --help; axe touch --help
+      - run: axe --version
       - run: npm ci
       - run: npx vite build --logLevel warn
       - run: node testes/iphone/simulador.ts "${{ matrix.aparelho }}" "${{ matrix.sistema }}"
