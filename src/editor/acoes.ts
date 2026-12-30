@@ -33,7 +33,7 @@ import { encaixarAbertura, encaixarObjeto, type PontoEncaixado } from '../domini
 import { caixaDosPontos, cantosGirados, distancia, type Ponto, soma } from '../dominio/geometria.ts';
 import { desenhoEmEscala, FONTE_PENDENTE, type Medivel, temEscala } from '../dominio/medidas.ts';
 import { escreverMedida } from '../dominio/numeros.ts';
-import { caixaDaVia, comMedida, eixoPerto, type MedidasDigitadas, montarVia, naPista, type ViaPronta } from '../dominio/vias.ts';
+import { caixaDaVia, comMedida, eixoPerto, lugaresNaPista, type MedidasDigitadas, montarVia, type ViaPronta } from '../dominio/vias.ts';
 import { MARCADOR_MM, NORTE_MM, tamanhoDesenhado } from '../dominio/papel.ts';
 import { comprimento, corpoDaParede, prenderNaParede } from '../dominio/paredes.ts';
 import {
@@ -117,16 +117,17 @@ function lugarLivre(croqui: Croqui, p: Ponto, o: { largura: number; altura: numb
   const passo = Math.max(6 * amb.mm, menor * 0.6);
   const { folha } = croqui;
   const perto = [p];
-  for (let volta = 1; volta <= 6; volta++) {
+  // A pista é comprida e estreita: o lugar livre pode estar mais longe.
+  const voltas = o.naVia ? 10 : 6;
+  for (let volta = 1; volta <= voltas; volta++) {
     for (let i = 0; i < 4 + volta * 4; i++) {
       const a = (i / (4 + volta * 4)) * 2 * Math.PI;
       perto.push({ x: p.x + Math.cos(a) * passo * volta, y: p.y + Math.sin(a) * passo * volta });
     }
   }
   const dentro = perto.filter((q) => q.x > folha.x && q.y > folha.y && q.x < folha.x + folha.largura && q.y < folha.y + folha.altura);
-  // O que é de via fica na pista, se houver uma por perto.
-  const vias = o.naVia ? doTipo(croqui.elementos, 'via') : [];
-  const deVia = dentro.filter((q) => vias.some((v) => naPista(v, q)));
+  // O que é de via fica inteiro na pista, se houver uma por perto.
+  const deVia = o.naVia ? lugaresNaPista(doTipo(croqui.elementos, 'via'), dentro, { ...o, naVia: o.naVia }) : [];
   const candidatos = deVia.length > 0 ? deVia : dentro;
   const estorvos = croqui.elementos.filter((e) => e.tipo !== 'imagem' && e.tipo !== 'via');
   const cabe = (q: Ponto, raio: number) =>

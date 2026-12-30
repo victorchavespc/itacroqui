@@ -77,8 +77,8 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
   300 dpi: a imagem colada pode entrar em outro tamanho, e a tela avisa.
 - Título abaixo do desenho, `Croqui 01:` em negrito. Título e legenda podem ser desligados.
 - Sem brasão nem nome de instituição.
-- Sinalização, veículo e marca comprida entram alinhados com a pista em que são postos. É só o ponto de partida: o
-  Perito gira e arrasta.
+- Sinalização, veículo e marca comprida entram alinhados com a pista e inteiros dentro dela, sem passar do meio-fio nem
+  cobrir canteiro ou ilha. É só o ponto de partida: o Perito gira e arrasta para onde quiser.
 
 **Armazenamento**
 - IndexedDB com salvamento automático. O Safari pode apagar os dados de um site que fica sete dias de

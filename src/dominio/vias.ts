@@ -1,7 +1,7 @@
 // Geometria das vias. Uma via é descrita por poucas medidas (largura, raio, ângulo) e o contorno sai delas: mudar a
 // largura digitada refaz esquinas, calçadas e faixas. Tudo em metros.
 import { z } from 'zod';
-import { caixaDosPontos, dentroDoPoligono, distancia, girar, grausDe, meio, type Ponto, projetar, soma, sub, vezes } from './geometria.ts';
+import { caixaDosPontos, cantosGirados, dentroDoPoligono, distancia, girar, grausDe, meio, type Ponto, projetar, soma, sub, vezes } from './geometria.ts';
 import { type Medida, type MedidaDaVia, MEDIDAS_DE_VIA, type Via } from './tipos.ts';
 
 export type EstiloDaFaixa = 'divisoria' | 'faixa' | 'bordo';
@@ -330,6 +330,9 @@ export function pontoNaLinha(linha: readonly Ponto[], t: number): Ponto {
   return linha[0]!;
 }
 
+/** Como o símbolo entra na via: no sentido dela, atravessado, ou com a largura da pista. */
+export type NaVia = 'ao-longo' | 'atravessado' | 'de-borda-a-borda';
+
 export const naPista = (v: Via, p: Ponto): boolean => dentroDoPoligono(p, desenhoDaVia(v).pista);
 
 /** Meio da pista mais perto do ponto, a largura dela e o giro que põe um símbolo desenhado em pé ao longo da via. */
@@ -348,6 +351,39 @@ export function eixoPerto(vias: readonly Via[], p: Ponto): { ponto: Ponto; largu
     }
   }
   return melhor && { ponto: melhor.ponto, largura: melhor.largura, giro: melhor.giro };
+}
+
+/** O símbolo fica inteiro na pista, sem passar do meio-fio nem cobrir canteiro ou ilha? */
+export function cabeNaPista(vias: readonly Via[], centro: Ponto, largura: number, altura: number, giro: number): boolean {
+  // Encostar no meio-fio não é passar dele: a faixa de pedestres vai de borda a borda.
+  const cantos = cantosGirados(centro, largura * 0.99, altura * 0.99, giro);
+  const partes = 8;
+  const contorno = cantos.flatMap((a, i) => {
+    const b = cantos[(i + 1) % 4]!;
+    return Array.from({ length: partes }, (_, k) => soma(a, vezes(sub(b, a), k / partes)));
+  });
+  const livre = (v: Via, p: Ponto) => naPista(v, p) && !desenhoDaVia(v).ilhas.some((ilha) => dentroDoPoligono(p, ilha));
+  return [centro, ...contorno].every((p) => vias.some((v) => livre(v, p)));
+}
+
+/** O que sobra entre o símbolo e o meio-fio, quando há espaço. */
+const FOLGA_NA_PISTA = 0.3;
+
+/**
+ * Dos lugares dados, os que deixam o símbolo inteiro na pista: primeiro os que sobram do meio-fio, depois os justos. Se
+ * a pista for menor que o símbolo, ele fica no meio dela. Vazio quando nenhum lugar é de via.
+ */
+export function lugaresNaPista(vias: readonly Via[], lugares: readonly Ponto[], o: { largura: number; altura: number; naVia: NaVia }): Ponto[] {
+  const postos = lugares.flatMap((q) => {
+    const eixo = eixoPerto(vias, q);
+    if (!eixo) return [];
+    const inteiro = o.naVia === 'de-borda-a-borda';
+    return [{ p: inteiro ? eixo.ponto : q, meio: eixo.ponto, giro: eixo.giro, largura: inteiro ? eixo.largura : o.largura }];
+  });
+  const justos = postos.filter((l) => cabeNaPista(vias, l.p, l.largura, o.altura, l.giro));
+  if (justos.length === 0) return postos.map((l) => l.meio);
+  const comFolga = justos.filter((l) => cabeNaPista(vias, l.p, l.largura + 2 * FOLGA_NA_PISTA, o.altura, l.giro));
+  return [...comFolga, ...justos].map((l) => l.p);
 }
 
 // ---------------------------------------------------------------- medidas
