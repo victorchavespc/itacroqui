@@ -44,6 +44,14 @@ export async function copiarImagem(png: Promise<Blob>): Promise<void> {
   }
 }
 
+/** Copia a tabela com as bordas, para o Word, e também em texto, para onde não há tabela. */
+export async function copiarTabela(html: string, texto: string): Promise<void> {
+  if (podeCopiarImagem()) {
+    const parte = (tipo: string, conteudo: string) => ({ [tipo]: new Blob([conteudo], { type: tipo }) });
+    await navigator.clipboard.write([new ClipboardItem({ ...parte('text/html', html), ...parte('text/plain', texto) })]);
+  } else await navigator.clipboard.writeText(texto);
+}
+
 export function podeCompartilhar(tipo: string, nome: string): boolean {
   if (!navigator.canShare) return false;
   return navigator.canShare({ files: [new File([], nome, { type: tipo })] });

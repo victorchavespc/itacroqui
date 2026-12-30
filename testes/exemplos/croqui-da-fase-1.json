@@ -1,0 +1,277 @@
+{
+ "versao": 1,
+ "id": "5d1w0x2108642k1y3v",
+ "titulo": "Croqui 01: Planta baixa do quarto",
+ "tipo": "interno",
+ "criadoEm": "2026-12-30T05:23:15.696Z",
+ "alteradoEm": "2026-12-30T05:23:17.334Z",
+ "emEscala": true,
+ "folha": {
+  "x": -0.6713570708653065,
+  "y": -0.6713570706967291,
+  "largura": 5.2169943595157235,
+  "altura": 4.1669943591785685
+ },
+ "numeracaoTravada": false,
+ "camadas": {
+  "base": {
+   "visivel": true,
+   "travada": false
+  },
+  "paredes": {
+   "visivel": true,
+   "travada": false
+  },
+  "objetos": {
+   "visivel": true,
+   "travada": false
+  },
+  "desenhos": {
+   "visivel": true,
+   "travada": false
+  },
+  "vestigios": {
+   "visivel": true,
+   "travada": false
+  },
+  "medidas": {
+   "visivel": true,
+   "travada": false
+  }
+ },
+ "elementos": [
+  {
+   "id": "5r2k1w6g5w7373031c",
+   "tipo": "parede",
+   "a": {
+    "x": 0,
+    "y": 0
+   },
+   "b": {
+    "x": 4.2,
+    "y": 0
+   },
+   "espessura": 0.15,
+   "lado": 1,
+   "medida": {
+    "tipo": "aferida",
+    "valor": 4.2,
+    "casas": 2
+   },
+   "mostrarMedida": true,
+   "travado": false
+  },
+  {
+   "id": "2f4j0v5j0t6a1s3r5c",
+   "tipo": "parede",
+   "a": {
+    "x": 4.2,
+    "y": 0
+   },
+   "b": {
+    "x": 4.2,
+    "y": 3.15
+   },
+   "espessura": 0.15,
+   "lado": 1,
+   "medida": {
+    "tipo": "calculada"
+   },
+   "mostrarMedida": false,
+   "travado": false
+  },
+  {
+   "id": "0d3r103u0x5z6c2a3g",
+   "tipo": "parede",
+   "a": {
+    "x": 4.2,
+    "y": 3.15
+   },
+   "b": {
+    "x": 0,
+    "y": 3.15
+   },
+   "espessura": 0.15,
+   "lado": 1,
+   "medida": {
+    "tipo": "calculada"
+   },
+   "mostrarMedida": false,
+   "travado": false
+  },
+  {
+   "id": "18303y4g5f4w23474o",
+   "tipo": "parede",
+   "a": {
+    "x": 0,
+    "y": 3.15
+   },
+   "b": {
+    "x": 0,
+    "y": 0
+   },
+   "espessura": 0.15,
+   "lado": 1,
+   "medida": {
+    "tipo": "aferida",
+    "valor": 3.15,
+    "casas": 2
+   },
+   "mostrarMedida": true,
+   "travado": false
+  },
+  {
+   "id": "5y0m1v596z3g0j4a2a",
+   "tipo": "abertura",
+   "parede": "0d3r103u0x5z6c2a3g",
+   "posicao": 3.3600000000000003,
+   "largura": 0.8,
+   "simbolo": "porta",
+   "espelhar": false,
+   "paraFora": false,
+   "travado": false
+  },
+  {
+   "id": "0m4b6x624w1r1u2s2e",
+   "tipo": "abertura",
+   "parede": "5r2k1w6g5w7373031c",
+   "posicao": 2.1,
+   "largura": 1.2,
+   "simbolo": "janela",
+   "espelhar": false,
+   "paraFora": false,
+   "travado": false
+  },
+  {
+   "id": "4r1r3q2g6a1g555i5t",
+   "tipo": "simbolo",
+   "simbolo": "cama-de-casal",
+   "x": 0.94,
+   "y": 1.323,
+   "giro": 270,
+   "largura": 1.38,
+   "altura": 1.88,
+   "espelhar": false,
+   "travado": false
+  },
+  {
+   "id": "125w0n362i481o635x",
+   "tipo": "simbolo",
+   "simbolo": "criado-mudo",
+   "x": 0.2,
+   "y": 0.315,
+   "giro": 270,
+   "largura": 0.45,
+   "altura": 0.4,
+   "espelhar": false,
+   "travado": false
+  },
+  {
+   "id": "4f1270592f2i0x5f3p",
+   "tipo": "simbolo",
+   "simbolo": "guarda-roupa",
+   "x": 3.9250000000000003,
+   "y": 1.26,
+   "giro": 90,
+   "largura": 1.6,
+   "altura": 0.55,
+   "espelhar": false,
+   "travado": false
+  },
+  {
+   "id": "3v5n2b672n63334k2z",
+   "tipo": "vestigio",
+   "numero": 1,
+   "descricao": "Pegada",
+   "simbolo": "pegada",
+   "x": 2.3284146858562345,
+   "y": 1.7316810134128937,
+   "giro": 0,
+   "largura": 0.112,
+   "altura": 0.3,
+   "espelhar": false,
+   "marcadorMm": {
+    "dx": 6.267463999871323,
+    "dy": -4.600349999655327
+   },
+   "travado": false
+  },
+  {
+   "id": "2y454l370w4y6v3w07",
+   "tipo": "vestigio",
+   "numero": 2,
+   "descricao": "Estojo",
+   "simbolo": "estojo",
+   "x": 2.1327773973743946,
+   "y": 2.2726932683496828,
+   "giro": 0,
+   "largura": 0.021,
+   "altura": 0.011,
+   "espelhar": false,
+   "marcadorMm": {
+    "dx": 7.300000000000001,
+    "dy": -1.4404761904761902
+   },
+   "travado": false
+  },
+  {
+   "id": "0d6g2h02241q6d255k",
+   "tipo": "vestigio",
+   "numero": 3,
+   "descricao": "Vestígio 3",
+   "simbolo": null,
+   "x": 1.712538661728066,
+   "y": 2.4760754047172604,
+   "giro": 0,
+   "largura": 0.05,
+   "altura": 0.05,
+   "espelhar": false,
+   "marcadorMm": {
+    "dx": 0,
+    "dy": 0
+   },
+   "travado": false
+  },
+  {
+   "id": "6h5k626j5w0o3h2j3p",
+   "tipo": "cota",
+   "a": {
+    "x": 0,
+    "y": 0,
+    "ancora": {
+     "id": "5r2k1w6g5w7373031c",
+     "ponto": "a"
+    }
+   },
+   "b": {
+    "x": 4.2,
+    "y": 3.15,
+    "ancora": {
+     "id": "2f4j0v5j0t6a1s3r5c",
+     "ponto": "b"
+    }
+   },
+   "afastamentoMm": 0,
+   "medida": {
+    "tipo": "calculada"
+   },
+   "travado": false
+  },
+  {
+   "id": "056u51252o3u266g25",
+   "tipo": "texto",
+   "x": 2.161741556057044,
+   "y": 2.6195427496039434,
+   "giro": 0,
+   "texto": "Texto",
+   "tamanho": "normal",
+   "negrito": false,
+   "travado": false
+  }
+ ],
+ "saida": {
+  "titulo": true,
+  "legenda": true,
+  "pretoBranco": false
+ }
+}

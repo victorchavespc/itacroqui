@@ -1,14 +1,18 @@
 // Endereços das telas, depois do #. O botão de voltar do celular funciona porque cada tela é uma página.
 import { useSyncExternalStore } from 'react';
 
+/** Tipos de croqui que começam pela escolha de uma base. */
+const COM_BASE = ['interno', 'via', 'veiculo'] as const;
+export type BaseDoCroqui = (typeof COM_BASE)[number];
+
 export type Rota =
   | { tela: 'inicio' }
-  | { tela: 'novo'; passo: 'tipo' | 'interno' }
+  | { tela: 'novo'; passo: 'tipo' | BaseDoCroqui }
   | { tela: 'editor' | 'exportar'; id: string };
 
 export function lerRota(hash: string): Rota {
   const partes = hash.replace(/^#?\/?/, '').split('/').filter(Boolean);
-  if (partes[0] === 'novo') return { tela: 'novo', passo: partes[1] === 'interno' ? 'interno' : 'tipo' };
+  if (partes[0] === 'novo') return { tela: 'novo', passo: COM_BASE.find((b) => b === partes[1]) ?? 'tipo' };
   if (partes[0] === 'croqui' && partes[1]) return { tela: partes[2] === 'exportar' ? 'exportar' : 'editor', id: partes[1] };
   return { tela: 'inicio' };
 }

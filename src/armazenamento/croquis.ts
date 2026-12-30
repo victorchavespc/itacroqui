@@ -1,6 +1,7 @@
 // Guardar, abrir, listar e apagar croquis.
 import { novoId } from '../dominio/croqui.ts';
-import { type Croqui, doTipo, MAIOR_TITULO } from '../dominio/tipos.ts';
+import { migrar } from '../dominio/formato.ts';
+import { type Croqui, doTipo, esquemaCroqui, MAIOR_TITULO } from '../dominio/tipos.ts';
 import { banco, type FotoGuardada, type Resumo } from './banco.ts';
 
 export const fotosUsadas = (croqui: Croqui): string[] => [...new Set(doTipo(croqui.elementos, 'imagem').map((e) => e.imagem))];
@@ -23,7 +24,14 @@ export async function salvarCroqui(croqui: Croqui, miniatura: string | null): Pr
   ]);
 }
 
-export const lerCroqui = async (id: string): Promise<Croqui | undefined> => (await banco()).get('croquis', id);
+/** O croqui guardado por uma versão anterior do site chega completo, com os campos que não existiam nela. */
+export async function lerCroqui(id: string): Promise<Croqui | undefined> {
+  const guardado = await (await banco()).get('croquis', id);
+  if (!guardado) return undefined;
+  const lido = esquemaCroqui.safeParse(migrar(guardado));
+  if (!lido.success) console.warn('Croqui guardado fora do formato', lido.error.issues);
+  return lido.data ?? guardado;
+}
 
 /** Do mais recente para o mais antigo. */
 export async function listarCroquis(): Promise<Resumo[]> {

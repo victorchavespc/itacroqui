@@ -2,9 +2,11 @@
 // preferência sobre o que é grande.
 import { cantosDoObjeto } from '../dominio/caixas.ts';
 import { cantosGirados, dentroDoPoligono, distancia, distanciaAoSegmento, type Ponto, projetar, soma, sub, vezes } from '../dominio/geometria.ts';
-import { type Ambiente, centroDoMarcador, desenhoDaCota, desenhoDaCotaDaParede, MARCADOR_MM, medidasDoTexto, NORTE_MM } from '../dominio/papel.ts';
+import { type Ambiente, caixaDaLetra, centroDoMarcador, desenhoDaCota, desenhoDaCotaDaParede, MARCADOR_MM, medidasDoTexto, NORTE_MM } from '../dominio/papel.ts';
 import { corpoDaParede, paraFora, pontoNaParede } from '../dominio/paredes.ts';
-import { type Abertura, CAMADA_DO_TIPO, CAMADAS, type Croqui, doTipo, type Elemento, type Parede } from '../dominio/tipos.ts';
+import { medidasMostradas } from '../dominio/caixas.ts';
+import { desenhoDaVia } from '../dominio/vias.ts';
+import { type Abertura, CAMADA_DO_TIPO, CAMADAS, type Croqui, doTipo, type Elemento, type Parede, type Via } from '../dominio/tipos.ts';
 
 function ateOPoligono(p: Ponto, cantos: readonly Ponto[]): number {
   if (dentroDoPoligono(p, [...cantos])) return 0;
@@ -56,10 +58,19 @@ export function ateOElemento(croqui: Croqui, e: Elemento, p: Ponto, amb: Ambient
     }
     case 'norte':
       return Math.max(0, distancia(p, e) - NORTE_MM.topo * 0.7 * mm);
+    case 'referencia': {
+      const c = caixaDaLetra(e, mm);
+      return Math.min(distancia(p, e), ateOPoligono(p, cantosGirados({ x: c.x + c.largura / 2, y: c.y + c.altura / 2 }, c.largura, c.altura, 0)));
+    }
+    case 'via':
+      return ateOPoligono(p, desenhoDaVia(e).contorno);
     case 'imagem':
       return ateOPoligono(p, cantosGirados(e, e.largura, e.altura, e.giro));
   }
 }
+
+/** Fundo do desenho: só é escolhido quando não há mais nada no lugar tocado. */
+const deFundo = (e: Elemento): boolean => e.tipo === 'imagem' || e.tipo === 'via';
 
 const FINOS = new Set(['cota', 'linha', 'forma', 'texto', 'norte']);
 
@@ -72,23 +83,27 @@ export function elementoEm(croqui: Croqui, p: Ponto, tol: number, amb: Ambiente)
   const maisPerto = (lista: typeof deCima, limite: number) =>
     lista.reduce<(typeof deCima)[number] | null>((m, x) => (x.d <= limite && (!m || x.d < m.d - 1e-9) ? x : m), null)?.e ?? null;
 
-  // O número do vestígio está sempre por cima de tudo.
-  const numeros = deCima.flatMap(({ e }) => (e.tipo === 'vestigio' ? [{ e, d: Math.max(0, distancia(p, centroDoMarcador(e, amb.mm)) - MARCADOR_MM * amb.mm) }] : []));
+  // O número do vestígio e a letra do ponto fixo estão sempre por cima de tudo.
+  const numeros = deCima.flatMap(({ e, d }): typeof deCima => {
+    if (e.tipo === 'referencia') return [{ e, d }];
+    return e.tipo === 'vestigio' ? [{ e, d: Math.max(0, distancia(p, centroDoMarcador(e, amb.mm)) - MARCADOR_MM * amb.mm) }] : [];
+  });
   const noNumero = maisPerto(numeros, tol * 0.35);
   if (noNumero) return noNumero;
 
   const pequeno = (e: Elemento) => 'largura' in e && 'altura' in e && Math.max(e.largura, e.altura) < tol * 2.2;
-  const pequenos = maisPerto(deCima.filter(({ e }) => pequeno(e) && e.tipo !== 'imagem'), tol * 0.8);
+  const pequenos = maisPerto(deCima.filter(({ e }) => pequeno(e) && !deFundo(e)), tol * 0.8);
   if (pequenos) return pequenos;
   const finos = maisPerto(deCima.filter(({ e }) => FINOS.has(e.tipo)), tol * 0.6);
   if (finos) return finos;
   const vao = maisPerto(deCima.filter(({ e }) => e.tipo === 'abertura'), tol * 0.4);
   if (vao) return vao;
-  const exato = deCima.find(({ d, e }) => d <= 1e-9 && e.tipo !== 'imagem');
+  const exato = deCima.find(({ d, e }) => d <= 1e-9 && !deFundo(e));
   if (exato) return exato.e;
-  const perto = maisPerto(deCima.filter(({ e }) => e.tipo !== 'imagem'), tol);
+  const perto = maisPerto(deCima.filter(({ e }) => !deFundo(e)), tol);
   if (perto) return perto;
-  return paredeDaCota(croqui, p, tol, amb) ?? portaAberta(croqui, p) ?? deCima.find(({ d, e }) => d <= 1e-9 && e.tipo === 'imagem')?.e ?? null;
+  const noFundo = (tipo: 'via' | 'imagem') => deCima.find(({ d, e }) => d <= 1e-9 && e.tipo === tipo)?.e;
+  return paredeDaCota(croqui, p, tol, amb) ?? portaAberta(croqui, p) ?? noFundo('via') ?? viaDaCota(croqui, p, tol, amb) ?? noFundo('imagem') ?? null;
 }
 
 /** Tocar na medida mostrada ao lado da parede seleciona a parede. */
@@ -100,6 +115,13 @@ function paredeDaCota(croqui: Croqui, p: Ponto, tol: number, amb: Ambiente): Par
     if (distancia(p, d.texto) < 5 * amb.mm || ateALinha(p, [d.p, d.q]) < tol * 0.6) return w;
   }
   return null;
+}
+
+/** O mesmo para a medida que fica na ponta da via, fora dela. */
+function viaDaCota(croqui: Croqui, p: Ponto, tol: number, amb: Ambiente): Via | null {
+  if (croqui.camadas.base.travada || !croqui.camadas.base.visivel) return null;
+  const perto = (v: Via) => medidasMostradas(croqui, v, amb.mm).some(({ d }) => distancia(p, d.texto) < 5 * amb.mm || ateALinha(p, [d.p, d.q]) < tol * 0.6);
+  return doTipo(croqui.elementos, 'via').find(perto) ?? null;
 }
 
 /** Tocar na área que a porta varre seleciona a porta, se não houver outra coisa ali. */

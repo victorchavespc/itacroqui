@@ -1,15 +1,20 @@
 // Desenha cada tipo de elemento do croqui.
 import { acharSimbolo } from '../biblioteca/biblioteca.ts';
-import { caixaDoElemento, cantosDoNorte, cantosDoObjeto } from '../dominio/caixas.ts';
-import { cantosGirados, direcao, distancia, distanciaAoSegmento, meio, type Ponto, soma, sub, vezes } from '../dominio/geometria.ts';
-import { fontesInformadas, medidaNoDesenho, temEscala, textoDaMedida } from '../dominio/medidas.ts';
+import { ligacoes, pontoMedido } from '../dominio/amarracao.ts';
+import { caixaDoElemento, cantosDoNorte, cantosDoObjeto, medidasMostradas } from '../dominio/caixas.ts';
+import { cantosGirados, direcao, distancia, distanciaAoSegmento, grausDe, meio, type Ponto, soma, sub, vezes } from '../dominio/geometria.ts';
+import { fontesInformadas, medidaNoDesenho, mostraAmarracao, temEscala, textoDaMedida } from '../dominio/medidas.ts';
 import {
+  AMARRACAO_TEXTO_MM,
+  caixaDaLetra,
   centroDoMarcador,
   COTA_TEXTO_MM,
   type DesenhoDaCota,
   desenhoDaCota,
   desenhoDaCotaDaParede,
   ENTRELINHA,
+  grausLegiveis,
+  LETRA_MM,
   LINHA_MM,
   MARCADOR_MM,
   medidasDoTexto,
@@ -33,14 +38,18 @@ import {
   type Medida,
   type Norte,
   type Parede,
+  type Referencia,
   type SimboloNoCroqui,
   type Texto,
   type Vestigio,
+  type Via,
 } from '../dominio/tipos.ts';
-import { AMARELO, COR_DA_LINHA, COR_DA_PAREDE, TINTA } from './cores.ts';
+import { desenhoDaVia } from '../dominio/vias.ts';
+import { AMARELO, COR_DA_AMARRACAO, COR_DA_LINHA, COR_DA_PAREDE, TINTA } from './cores.ts';
 import { imagemAberta } from './imagens.ts';
 import { type Pincel, POR_MM } from './pincel.ts';
 import { desenharSimbolo } from './simbolos.ts';
+import { desenharVias, pontaDeSeta } from './vias.ts';
 
 /** Tudo o que está nas camadas visíveis, na ordem de baixo para cima. */
 export function desenharElementos(pincel: Pincel, croqui: Croqui): void {
@@ -54,7 +63,18 @@ export function desenharElementos(pincel: Pincel, croqui: Croqui): void {
     // A linha de chamada passa por baixo do símbolo; o número fica por cima de tudo.
     if (camada === 'vestigios') for (const v of doTipo(elementos, 'vestigio')) desenharChamada(pincel, v);
     for (const e of elementos) desenharElemento(pincel, croqui, e);
-    if (camada === 'medidas') for (const w of doTipo(croqui.elementos, 'parede')) desenharCotaDaParede(pincel, croqui, w);
+    // As vias ficam por cima da foto: servem para traçar o que se vê nela.
+    if (camada === 'base') desenharVias(pincel, doTipo(elementos, 'via'));
+    if (camada === 'medidas') {
+      for (const w of doTipo(croqui.elementos, 'parede')) desenharCotaDaParede(pincel, croqui, w);
+      for (const v of doTipo(croqui.elementos, 'via')) desenharMedidasDaVia(pincel, croqui, v);
+      for (const v of doTipo(croqui.elementos, 'vestigio')) desenharAmarracao(pincel, croqui, v);
+    }
+  }
+  if (croqui.camadas.medidas.visivel) {
+    // As distâncias ficam por cima dos símbolos, senão uma marca comprida as cobriria.
+    for (const v of doTipo(croqui.elementos, 'vestigio')) escreverAmarracao(pincel, croqui, v);
+    for (const r of doTipo(croqui.elementos, 'referencia')) desenharReferencia(pincel, r);
   }
   if (!croqui.camadas.vestigios.visivel) return;
   for (const v of doTipo(croqui.elementos, 'vestigio')) {
@@ -75,18 +95,26 @@ function desenharElemento(pincel: Pincel, croqui: Croqui, e: Elemento): void {
     case 'forma':
       return desenharForma(pincel, e);
     case 'cota': {
+      // A medida escondida continua à vista no editor, mais clara, para poder ser corrigida.
+      if (!e.mostrar && !pincel.edicao) return;
+      pincel.ctx.globalAlpha = e.mostrar ? 1 : 0.45;
       // A linha que chega num vestígio termina nele, sem o traço inclinado por cima do desenho.
       const noVestigio = (p: Cota['a']) => croqui.elementos.some((x) => x.id === p.ancora?.id && x.tipo === 'vestigio');
       const d = desenhoDaCota(e, pincel.amb.mm);
       const pontas = [...(noVestigio(e.a) ? [] : [d.p]), ...(noVestigio(e.b) ? [] : [d.q])];
-      return desenharCota(pincel, croqui, d, e.medida, medidaNoDesenho(e), pontas);
+      desenharCota(pincel, croqui, d, e.medida, medidaNoDesenho(e), pontas);
+      pincel.ctx.globalAlpha = 1;
+      return;
     }
     case 'texto':
       return desenharTexto(pincel, e);
     case 'norte':
       return desenharNorte(pincel, e);
+    // Desenhados em conjunto com os outros do mesmo tipo.
     case 'parede':
     case 'abertura':
+    case 'via':
+    case 'referencia':
       return;
   }
 }
@@ -383,10 +411,14 @@ function desenharCota(pincel: Pincel, croqui: Croqui, d: DesenhoDaCota, medida: 
     ctx.lineTo(x + inclinado.y, y - inclinado.x);
   }
   pincel.contornar(TRACO_MM, cor);
+  const texto = t?.texto ?? 'sem valor';
+  const peso = t && !t.calculada ? 600 : 500;
+  // Mais comprido que a linha, o texto encostaria nos traços das pontas.
+  const curta = distancia(d.p, d.q) < (amb.medirTexto(texto, COTA_TEXTO_MM, peso) + 1.6) * amb.mm;
   pincel.em(d.texto, d.giro, () => {
-    pincel.texto(t?.texto ?? 'sem valor', 0, 0, {
+    pincel.texto(texto, 0, curta ? -0.7 * POR_MM : 0, {
       tamanhoMm: COTA_TEXTO_MM,
-      peso: t && !t.calculada ? 600 : 500,
+      peso,
       italico: !t || t.calculada,
       cor,
       alinhar: 'center',
@@ -395,9 +427,105 @@ function desenharCota(pincel: Pincel, croqui: Croqui, d: DesenhoDaCota, medida: 
   });
 }
 
+function desenharMedidasDaVia(pincel: Pincel, croqui: Croqui, v: Via): void {
+  if (!croqui.camadas.base.visivel) return;
+  for (const { campo, d, texto, raio } of medidasMostradas(croqui, v, pincel.amb.mm)) {
+    const medida = v.medidas[campo]!;
+    if (!raio) {
+      desenharCota(pincel, croqui, d, medida, 0);
+      continue;
+    }
+    // O raio é uma seta do lado de dentro até o eixo da curva.
+    pincel.ctx.beginPath();
+    pincel.caminho([d.p, d.q]);
+    pincel.contornar(TRACO_FINO_MM * 1.2);
+    pontaDeSeta(pincel, d.q, d.p, 2.6);
+    escreverNaLinha(pincel, texto, d.texto, d.giro, COTA_TEXTO_MM);
+  }
+}
+
+function escreverNaLinha(pincel: Pincel, texto: string, onde: Ponto, giro: number, tamanhoMm: number, cor = TINTA): void {
+  pincel.em(onde, giro, () => pincel.texto(texto, 0, 0, { tamanhoMm, peso: 600, cor, alinhar: 'center', halo: true }));
+}
+
+/** Linhas dos pontos fixos até o vestígio, com as distâncias digitadas. */
+function desenharAmarracao(pincel: Pincel, croqui: Croqui, v: Vestigio): void {
+  if (!mostraAmarracao(croqui, v)) return;
+  const { ctx } = pincel;
+  const linhas = ligacoes(croqui.elementos, v);
+  ctx.beginPath();
+  for (const l of linhas) pincel.caminho([l.de, l.ate]);
+  pincel.contornar(TRACO_FINO_MM * 1.2, COR_DA_AMARRACAO);
+  if (v.amarracao?.tipo === 'coordenadas') desenharEsquadro(pincel, linhas);
+  if (v.amarracao && v.amarracao.ponto !== 'c') {
+    const p = pincel.p(pontoMedido(v));
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 0.7 * POR_MM, 0, Math.PI * 2);
+    pincel.preencher(TINTA);
+  }
+}
+
+function escreverAmarracao(pincel: Pincel, croqui: Croqui, v: Vestigio): void {
+  if (!mostraAmarracao(croqui, v)) return;
+  const { amb } = pincel;
+  const { mm } = amb;
+  const fontes = fontesInformadas(croqui);
+  for (const l of ligacoes(croqui.elementos, v)) {
+    const t = textoDaMedida(l.medida, 0, false, fontes, mm)!;
+    // Linha curta demais para o texto: ele continua na tabela.
+    if (distancia(l.de, l.ate) < amb.medirTexto(t.texto, AMARRACAO_TEXTO_MM, 600) * 0.55 * mm) continue;
+    const giro = grausLegiveis(grausDe(direcao(l.de, l.ate)));
+    const cima = { x: Math.sin((giro * Math.PI) / 180), y: -Math.cos((giro * Math.PI) / 180) };
+    escreverNaLinha(pincel, t.texto, soma(meio(l.de, l.ate), vezes(cima, 0.9 * mm)), giro, AMARRACAO_TEXTO_MM, COR_DA_AMARRACAO);
+  }
+}
+
+/** Sinal de ângulo reto onde o x termina e o y começa. */
+function desenharEsquadro(pincel: Pincel, [x, y]: ReturnType<typeof ligacoes>): void {
+  const lado = 1.8 * pincel.amb.mm;
+  if (!x || !y || distancia(x.de, x.ate) < 2 * lado || distancia(y.de, y.ate) < 2 * lado) return;
+  const [u, w] = [vezes(direcao(x.ate, x.de), lado), vezes(direcao(y.de, y.ate), lado)];
+  pincel.ctx.beginPath();
+  pincel.caminho([soma(x.ate, u), soma(soma(x.ate, u), w), soma(x.ate, w)]);
+  pincel.contornar(TRACO_FINO_MM, COR_DA_AMARRACAO);
+}
+
+/** Quadrado com a letra do ponto fixo, igual no desenho e na legenda. */
+export function desenharLetra(pincel: Pincel, letra: string, x: number, y: number): void {
+  const { ctx } = pincel;
+  const l = LETRA_MM * POR_MM;
+  ctx.beginPath();
+  ctx.rect(x - l, y - l, 2 * l, 2 * l);
+  pincel.preencher(TINTA);
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 0.35 * POR_MM;
+  ctx.stroke();
+  const tamanhoMm = [4, 3.2, 2.5][letra.length - 1] ?? 2.5;
+  pincel.texto(letra, x, y + tamanhoMm * 0.35 * POR_MM, { tamanhoMm, peso: 700, cor: '#ffffff', alinhar: 'center' });
+}
+
+function desenharReferencia(pincel: Pincel, r: Referencia): void {
+  const { ctx, amb } = pincel;
+  const c = centroDoMarcador(r, amb.mm);
+  ctx.beginPath();
+  pincel.caminho([r, c]);
+  pincel.contornar(TRACO_FINO_MM * 1.2);
+  const { x, y } = pincel.p(r);
+  ctx.beginPath();
+  ctx.arc(x, y, 0.9 * POR_MM, 0, Math.PI * 2);
+  pincel.preencher(TINTA);
+  const l = pincel.p(c);
+  desenharLetra(pincel, r.letra, l.x, l.y);
+}
+
 /** Contorno do elemento, para destacar a seleção. */
 export function contornoDoElemento(croqui: Croqui, e: Elemento, pincel: Pick<Pincel, 'amb'>): Ponto[] {
   if (e.tipo === 'parede') return corpoDaParede(e);
+  if (e.tipo === 'via') return desenhoDaVia(e).contorno;
+  if (e.tipo === 'referencia') {
+    const c = caixaDaLetra(e, pincel.amb.mm);
+    return cantosGirados({ x: c.x + c.largura / 2, y: c.y + c.altura / 2 }, c.largura, c.altura, 0);
+  }
   if (e.tipo === 'simbolo' || (e.tipo === 'vestigio' && e.simbolo !== null)) return cantosDoObjeto(e, pincel.amb);
   if (e.tipo === 'forma' || e.tipo === 'imagem') return cantosGirados(e, e.largura, e.altura, e.giro);
   if (e.tipo === 'texto') {

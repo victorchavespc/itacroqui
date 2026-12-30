@@ -38,8 +38,20 @@ anterior.
 | `descricao` | Texto da legenda. Sem ele, vale o `nome`. |
 | `minimoMm` | Menor tamanho na imagem, em milímetros, para o que ficaria pequeno demais. |
 | `proporcional` | `true` para largura e altura mudarem juntas. |
+| `medir` | Onde a trena encosta para amarrar o vestígio, além do centro: `cantos` (veículo) ou `pontas` (marca comprida). |
+| `naVia` | Como o símbolo entra quando é posto sobre uma via: `ao-longo`, `atravessado` ou `de-borda-a-borda` (estica até a largura da pista). |
 | `espelhavel` | `false` quando espelhar mudaria o significado (lado direito e esquerdo). |
 | `palavras` | Outras palavras que acham o símbolo na busca. |
+
+## Vias e veículos prontos
+
+Também estão no `manifest.json`, em listas próprias:
+
+- `vias`: cada linha é uma via da tela "Via pública e trânsito". A forma é calculada pelas medidas (`forma`, `largura`,
+  `raio`, `ilha`...), sem arquivo de desenho.
+- `veiculos`: cada linha junta as cinco vistas de um veículo. As vistas são símbolos comuns, com o `id` do veículo e o nome
+  da vista: `carro-superior`, `carro-lateral-esquerda`, `carro-lateral-direita`, `carro-frente` e `carro-traseira`. O
+  veículo só aparece na tela se as cinco existirem.
 
 ## Cuidados
 

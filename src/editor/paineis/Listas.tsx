@@ -1,12 +1,15 @@
 // Lista de vestígios, camadas e situação da escala.
 import { Escolha, Interruptor } from '../../comum/campos.tsx';
 import { Icone } from '../../comum/Icone.tsx';
-import { divergencias, medidaNoDesenho, motivosSemEscala, paredesPorMedir } from '../../dominio/medidas.ts';
+import { ir } from '../../comum/rota.ts';
+import { lugaresPossiveis, textoDaAmarracao } from '../../dominio/amarracao.ts';
+import { divergencias, foraDoLugar, medidaNoDesenho, motivosSemEscala, paredesPorMedir, viasPorMedir } from '../../dominio/medidas.ts';
 import { escreverMedida } from '../../dominio/numeros.ts';
 import { sentido, voltaFechada } from '../../dominio/paredes.ts';
 import { type Camada, CAMADAS, type Croqui, doTipo, type Parede } from '../../dominio/tipos.ts';
+import { nomeDaMedida } from '../../dominio/vias.ts';
 import { emOrdem, moverNaOrdem, travarNumeracao } from '../../dominio/vestigios.ts';
-import { abrirPainel, desenhoComMedida } from '../acoes.ts';
+import { abrirAmarracao, abrirPainel, comecarCalibracao, definirPerspectiva, desenhoComMedida } from '../acoes.ts';
 import { gravar, mudar, useEditor } from '../estado.ts';
 
 export function ListaDeVestigios() {
@@ -40,7 +43,10 @@ export function ListaDeVestigios() {
           <li key={v.id}>
             <button className="linha-da-lista" onClick={() => mudar({ selecao: [v.id], painel: 'editar', ferramenta: 'selecionar' })}>
               <b className="numero">{v.numero}</b>
-              <span>{v.descricao || 'Sem descrição'}</span>
+              <span>
+                {v.descricao || 'Sem descrição'}
+                {v.amarracao && <small>{textoDaAmarracao(croqui.elementos, v)}</small>}
+              </span>
             </button>
             <button className="so-icone" aria-label={`Subir ${v.descricao}`} disabled={i === 0} onClick={() => gravar(moverNaOrdem(croqui, v.id, -1))}>
               <Icone nome="cima" tamanho={20} />
@@ -51,16 +57,19 @@ export function ListaDeVestigios() {
           </li>
         ))}
       </ul>
+      <button className="secundario" onClick={() => ir(`/croqui/${croqui.id}/exportar`)}>
+        <Icone nome="tabela" /> Tabela para o Word
+      </button>
     </>
   );
 }
 
 const NOME_DA_CAMADA: Record<Camada, string> = {
-  base: 'Foto ou planta',
+  base: 'Via, foto ou planta',
   paredes: 'Paredes, portas e janelas',
   objetos: 'Móveis e objetos',
   desenhos: 'Linhas e formas',
-  medidas: 'Medidas e textos',
+  medidas: 'Medidas, textos e pontos fixos',
   vestigios: 'Vestígios',
 };
 
@@ -105,10 +114,14 @@ function oQueFalta(croqui: Croqui, w: Parede): string {
   return deitada ? 'Falta a largura de um cômodo.' : 'Falta o comprimento de um cômodo.';
 }
 
+/** "Largura da pista" no meio da frase. */
+const minuscula = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);
+
 export function SituacaoDaEscala() {
   const croqui = useEditor((s) => s.croqui)!;
   const motivos = motivosSemEscala(croqui);
   const faltam = paredesPorMedir(croqui);
+  const vias = viasPorMedir(croqui);
   const erradas = divergencias(croqui);
   const editar = (id: string) => mudar({ selecao: [id], painel: 'editar', ferramenta: 'selecionar' });
 
@@ -136,8 +149,41 @@ export function SituacaoDaEscala() {
         </p>
       </div>
       <ul className="passos">
-        {motivos.includes('imagem') && <li>A foto ou planta enviada precisa ser calibrada. Isso chega na próxima versão do site.</li>}
-        {motivos.includes('sem-medida') && faltam.length === 0 && <li>Digite ao menos uma medida feita no local.</li>}
+        {motivos.includes('imagem') && (
+          <li>
+            Marque dois pontos da foto ou planta e digite a distância real entre eles.
+            <button className="secundario" onClick={comecarCalibracao}>
+              Marcar dois pontos
+            </button>
+          </li>
+        )}
+        {motivos.includes('perspectiva') && (
+          <li>
+            Foto em perspectiva não tem escala: o que está longe aparece menor.
+            <button className="secundario" onClick={() => definirPerspectiva(false)}>
+              Foi tirada bem de cima
+            </button>
+          </li>
+        )}
+        {motivos.includes('sem-medida') && !motivos.includes('imagem') && !motivos.includes('perspectiva') && faltam.length === 0 && vias.length === 0 && (
+          <li>Digite ao menos uma medida feita no local.</li>
+        )}
+        {vias.map(({ via, campo }) => (
+          <li key={`${via.id}-${campo}`}>
+            Falta {campo === 'raio' || campo === 'ilha' ? 'o' : 'a'} {minuscula(nomeDaMedida(via, campo))}.
+            <button className="secundario" onClick={() => editar(via.id)}>
+              Digitar a medida
+            </button>
+          </li>
+        ))}
+        {foraDoLugar(croqui).map((v) => (
+          <li key={v.id}>
+            {Array.isArray(lugaresPossiveis(croqui.elementos, v.amarracao!)) ? `Falta tocar no lugar certo do vestígio ${v.numero}.` : `As distâncias do vestígio ${v.numero} são impossíveis.`}
+            <button className="secundario" onClick={() => abrirAmarracao(v.id)}>
+              Ver a amarração
+            </button>
+          </li>
+        ))}
         {faltam.map((w) => (
           <li key={w.id}>
             {oQueFalta(croqui, w)}

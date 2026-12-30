@@ -121,7 +121,7 @@ describe('quando existe escala', () => {
   });
 
   it('foto não calibrada é sempre ilustrativa', () => {
-    const foto = { id: 'f', tipo: 'imagem', imagem: 'x', x: 0, y: 0, giro: 0, largura: 4, altura: 3, opacidade: 1, travado: true } as const;
+    const foto = { id: 'f', tipo: 'imagem', imagem: 'x', x: 0, y: 0, giro: 0, largura: 4, altura: 3, opacidade: 1, perspectiva: false, travado: true } as const;
     expect(motivosSemEscala(croquiCom([foto, ...comLargura()], { emEscala: true }))).toContain('imagem');
   });
 });

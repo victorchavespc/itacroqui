@@ -1,14 +1,17 @@
-// Novo croqui: escolher o tipo e, no local interno, a base e as medidas.
+// Novo croqui: escolher o tipo e, conforme ele, a base e as medidas.
 import { type ReactNode, useRef, useState } from 'react';
 import { guardarFoto, listarCroquis, proximoTitulo, salvarCroqui } from '../armazenamento/croquis.ts';
 import { abrirFotos, prepararFoto } from '../armazenamento/fotos.ts';
 import { avisar } from '../comum/avisos.ts';
 import { croquiDoComodo, FormComodo } from '../comum/FormComodo.tsx';
+import { croquiDoVeiculo, FormVeiculo } from '../comum/FormVeiculo.tsx';
+import { croquiDaVia, FormVia } from '../comum/FormVia.tsx';
 import { Icone } from '../comum/Icone.tsx';
-import { ir, voltar } from '../comum/rota.ts';
+import { type BaseDoCroqui, ir, voltar } from '../comum/rota.ts';
 import { AMBIENTE } from '../desenho/ambiente.ts';
 import { ajustarAoDesenho, criarCroqui, inserir, novoId } from '../dominio/croqui.ts';
-import type { Croqui, TipoDeCroqui } from '../dominio/tipos.ts';
+import type { Croqui, Imagem, TipoDeCroqui } from '../dominio/tipos.ts';
+import { comecarNoPainel } from '../editor/estado.ts';
 import { comecarNaCategoria } from '../editor/paineis/Simbolos.tsx';
 import { miniatura } from '../editor/salvamento.ts';
 import { NOME_DO_TIPO } from './Inicio.tsx';
@@ -54,9 +57,9 @@ const DESENHO: Record<TipoDeCroqui, ReactNode> = {
   ),
   branco: <path {...g} d="M30 5h26l12 12v38H30zM56 5v12h12" />,
 };
-const PRONTOS: readonly TipoDeCroqui[] = ['interno', 'branco'];
-/** Chegam nas próximas fases. */
-const EM_BREVE: readonly TipoDeCroqui[] = ['via', 'veiculo', 'corpo', 'trajetoria', 'externo'];
+const PRONTOS: readonly TipoDeCroqui[] = ['interno', 'via', 'veiculo', 'branco'];
+/** Chegam na próxima fase. */
+const EM_BREVE: readonly TipoDeCroqui[] = ['corpo', 'trajetoria', 'externo'];
 
 /** Guarda o croqui novo com o próximo número livre e abre o editor no lugar desta tela. */
 async function comecar(montar: (titulo: string) => Croqui | Promise<Croqui>, assunto: string): Promise<void> {
@@ -99,7 +102,7 @@ function Tipos({ tipos, aoEscolher }: { tipos: readonly TipoDeCroqui[]; aoEscolh
 
 export function Novo() {
   const escolher = (tipo: TipoDeCroqui) => {
-    if (tipo === 'interno') ir('/novo/interno', true);
+    if (tipo === 'interno' || tipo === 'via' || tipo === 'veiculo') ir(`/novo/${tipo}`, true);
     else void comecar((titulo) => criarCroqui(tipo, titulo), 'Local examinado');
   };
   return (
@@ -115,10 +118,12 @@ export function Novo() {
   );
 }
 
-/** Lado maior da foto, em metros. Só dá um tamanho razoável aos símbolos; a calibração vem na fase 2. */
-const LADO_DA_FOTO = 8;
+/** Lado maior da foto, em metros. Só dá um tamanho razoável aos símbolos até a imagem ser calibrada. */
+const LADO_DA_FOTO: Record<BaseDoCroqui, number> = { interno: 8, via: 40, veiculo: 5 };
+const ASSUNTO: Record<BaseDoCroqui, string> = { interno: 'Local examinado', via: 'Via examinada', veiculo: 'Veículo examinado' };
 
-export function LocalInterno() {
+/** Botão que abre a galeria ou a câmera e começa um croqui por cima da imagem escolhida. */
+function MinhaFoto({ tipo }: { tipo: BaseDoCroqui }) {
   const arquivo = useRef<HTMLInputElement>(null);
   const [abrindo, setAbrindo] = useState(false);
 
@@ -129,44 +134,79 @@ export function LocalInterno() {
       const foto = await prepararFoto(escolhido);
       await guardarFoto(foto);
       await abrirFotos([foto.id]);
-      const k = LADO_DA_FOTO / Math.max(foto.largura, foto.altura);
+      const k = LADO_DA_FOTO[tipo] / Math.max(foto.largura, foto.altura);
       const [largura, altura] = [foto.largura * k, foto.altura * k];
-      const croqui = inserir(criarCroqui('interno', titulo), [
-        { id: novoId(), tipo: 'imagem', imagem: foto.id, x: largura / 2, y: altura / 2, giro: 0, largura, altura, opacidade: 1, travado: true },
-      ]);
-      return ajustarAoDesenho(croqui, AMBIENTE);
-    }, 'Local examinado');
+      const imagem: Imagem = { id: novoId(), tipo: 'imagem', imagem: foto.id, x: largura / 2, y: altura / 2, giro: 0, largura, altura, opacidade: 1, perspectiva: false, travado: true };
+      comecarNoPainel('calibrar');
+      return ajustarAoDesenho(inserir(criarCroqui(tipo, titulo), [imagem]), AMBIENTE);
+    }, ASSUNTO[tipo]);
     setAbrindo(false);
   };
 
   return (
-    <div className="tela">
-      <Cabecalho titulo="Local interno" aoVoltar={() => ir('/novo', true)} />
-      <div className="coluna">
-        <h2>Escolha a base</h2>
+    <>
+      <button disabled={abrindo} onClick={() => arquivo.current!.click()}>
+        <Icone nome="foto" tamanho={18} /> {abrindo ? 'Abrindo…' : 'Minha foto ou planta'}
+      </button>
+      <input
+        ref={arquivo}
+        type="file"
+        accept="image/*"
+        hidden
+        aria-label="Foto ou planta"
+        onChange={(e) => {
+          const escolhido = e.target.files?.[0];
+          e.target.value = '';
+          void comFoto(escolhido);
+        }}
+      />
+    </>
+  );
+}
+
+function Formulario({ tipo }: { tipo: BaseDoCroqui }) {
+  const antes = <MinhaFoto tipo={tipo} />;
+  switch (tipo) {
+    case 'interno':
+      return (
         <FormComodo
+          antes={antes}
           aoCriar={(base, medidas, comMoveis) => {
             if (base.categoria) comecarNaCategoria(base.categoria);
             void comecar((titulo) => croquiDoComodo(base, medidas, comMoveis, titulo), base.titulo);
           }}
-          antes={
-            <button disabled={abrindo} onClick={() => arquivo.current!.click()}>
-              <Icone nome="foto" tamanho={18} /> {abrindo ? 'Abrindo…' : 'Minha foto ou planta'}
-            </button>
-          }
         />
-        <input
-          ref={arquivo}
-          type="file"
-          accept="image/*"
-          hidden
-          aria-label="Foto ou planta"
-          onChange={(e) => {
-            const escolhido = e.target.files?.[0];
-            e.target.value = '';
-            void comFoto(escolhido);
+      );
+    case 'via':
+      return (
+        <FormVia
+          antes={antes}
+          aoCriar={(base, medidas) => {
+            comecarNaCategoria(base.categoria ?? 'veiculos');
+            void comecar((titulo) => croquiDaVia(base, medidas, titulo), base.titulo);
           }}
         />
+      );
+    case 'veiculo':
+      return (
+        <FormVeiculo
+          antes={antes}
+          aoCriar={(veiculo, vistas, medidas) => {
+            comecarNaCategoria('veiculos');
+            void comecar((titulo) => croquiDoVeiculo(veiculo, vistas, medidas, titulo), veiculo.titulo);
+          }}
+        />
+      );
+  }
+}
+
+export function EscolherBase({ tipo }: { tipo: BaseDoCroqui }) {
+  return (
+    <div className="tela">
+      <Cabecalho titulo={NOME_DO_TIPO[tipo]} aoVoltar={() => ir('/novo', true)} />
+      <div className="coluna">
+        <h2>Escolha a base</h2>
+        <Formulario tipo={tipo} />
       </div>
     </div>
   );

@@ -2,7 +2,7 @@ import { type Page } from '@playwright/test';
 import { abrirDeMais, arrastar, botao, criarQuarto, editar, elementos, expect, guardado, lugar, noCelular, quando, terminar, test, tocar } from './apoio.ts';
 
 async function juntarBanheiro(page: Page, medido: boolean): Promise<void> {
-  await abrirDeMais(page, 'Outro cômodo');
+  await abrirDeMais(page, 'Cômodo ou via');
   await botao(page, 'Banheiro').click();
   if (medido) {
     await page.getByLabel('Largura').fill('2,40');

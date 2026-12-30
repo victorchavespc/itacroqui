@@ -1,5 +1,8 @@
-import { deflateSync } from 'node:zlib';
+import { readFile } from 'node:fs/promises';
+import { strToU8, zipSync } from 'fflate';
+import type { Croqui } from '../../src/dominio/tipos.ts';
 import { baixar, botao, criarQuarto, elementos, expect, guardado, guardar, noCelular, quando, terminar, test } from './apoio.ts';
+import { png } from './foto.ts';
 
 test('arquivo .croqui: salvar, apagar do aparelho e abrir de novo', async ({ page }) => {
   await criarQuarto(page, { moveis: true });
@@ -90,37 +93,11 @@ test('duplicar e excluir pela lista', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Opções de Croqui 02/ })).toBeVisible();
 });
 
-/** PNG cinza com um texto de localização embutido, como o que alguns aparelhos gravam. */
-function fotoComLocalizacao(largura: number, altura: number): Buffer {
-  const tabela = Array.from({ length: 256 }, (_, n) => Array.from({ length: 8 }).reduce<number>((c) => (c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1), n) >>> 0);
-  const crc = (b: Buffer) => (b.reduce((c, x) => tabela[(c ^ x) & 255]! ^ (c >>> 8), 0xffffffff) ^ 0xffffffff) >>> 0;
-  const bloco = (tipo: string, dados: Buffer) => {
-    const corpo = Buffer.concat([Buffer.from(tipo), dados]);
-    const [tamanho, fim] = [Buffer.alloc(4), Buffer.alloc(4)];
-    tamanho.writeUInt32BE(dados.length);
-    fim.writeUInt32BE(crc(corpo));
-    return Buffer.concat([tamanho, corpo, fim]);
-  };
-  const cabecalho = Buffer.alloc(13);
-  cabecalho.writeUInt32BE(largura, 0);
-  cabecalho.writeUInt32BE(altura, 4);
-  cabecalho.set([8, 0, 0, 0, 0], 8);
-  const linhas = Buffer.alloc((largura + 1) * altura, 200);
-  for (let y = 0; y < altura; y++) linhas[y * (largura + 1)] = 0;
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    bloco('IHDR', cabecalho),
-    bloco('tEXt', Buffer.from('Localizacao\0LUGAR-SECRETO')),
-    bloco('IDAT', deflateSync(linhas)),
-    bloco('IEND', Buffer.alloc(0)),
-  ]);
-}
-
 test('foto enviada: sai sem escala, reduzida e sem a localização embutida', async ({ page }) => {
   await page.goto('/');
   await botao(page, 'Novo croqui').click();
   await botao(page, 'Local interno').click();
-  await page.getByLabel('Foto ou planta').setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: fotoComLocalizacao(3200, 1600) });
+  await page.getByLabel('Foto ou planta').setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: png(3200, 1600) });
   await expect(page.locator('.mesa')).toBeVisible();
   const [imagem] = await elementos(page, 'imagem');
   expect(imagem!.travado).toBe(true);
@@ -143,6 +120,30 @@ test('foto enviada: sai sem escala, reduzida e sem a localização embutida', as
   expect(foto.largura).toBeLessThanOrEqual(3000);
   await botao(page, 'Exportar').click();
   await expect(page.getByText('Sai com o aviso “Croqui ilustrativo, sem escala”.')).toBeVisible();
-  const png = await baixar(page, 'Salvar PNG');
-  expect(png.bytes.readUInt32BE(16)).toBe(1890);
+  const imagemPronta = await baixar(page, 'Salvar PNG');
+  expect(imagemPronta.bytes.readUInt32BE(16)).toBe(1890);
+});
+
+test('croqui salvo na fase 1 abre igual, do arquivo e do aparelho', async ({ page }) => {
+  const antigo = JSON.parse(await readFile('testes/exemplos/croqui-da-fase-1.json', 'utf8')) as Croqui;
+  const conferir = async () => {
+    await expect(page.locator('.mesa')).toBeVisible();
+    const aberto = await guardado(page);
+    expect(aberto.elementos).toHaveLength(antigo.elementos.length);
+    for (const [i, e] of antigo.elementos.entries()) expect(aberto.elementos[i]).toMatchObject(e);
+    await botao(page, 'Exportar').click();
+    await expect(page.locator('.tabela tbody tr')).toHaveCount(3);
+  };
+  await page.goto('/');
+  const zip = Buffer.from(zipSync({ 'croqui.json': strToU8(JSON.stringify(antigo)) }));
+  await page.getByLabel('Arquivo .croqui').setInputFiles({ name: 'antigo.croqui', mimeType: 'application/octet-stream', buffer: zip });
+  await conferir();
+  // O que já estava guardado neste aparelho quando o site foi atualizado.
+  const { id } = await guardado(page);
+  await botao(page, 'Voltar ao desenho').click();
+  await botao(page, 'Voltar para Meus croquis').click();
+  await guardar(page, { ...antigo, id });
+  await page.goto(`/#/croqui/${id}`);
+  await page.reload();
+  await conferir();
 });

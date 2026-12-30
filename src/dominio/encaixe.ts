@@ -1,6 +1,6 @@
 // Encaixe automático. Recebe a posição do dedo ou do mouse e devolve a posição corrigida, o motivo e as
 // linhas-guia. A tolerância vem em metros, já convertida do que é confortável na tela.
-import { ancoraNaFace, peNaParede, pontosNotaveis, recuoDaFace } from './ancoras.ts';
+import { ancoraNaFace, ancoraNoMeioFio, peNaParede, peNoMeioFio, pontosNotaveis, recuoDaFace } from './ancoras.ts';
 import {
   type Caixa,
   caixaDosPontos,
@@ -18,7 +18,8 @@ import {
   vezes,
 } from './geometria.ts';
 import { comprimento, paraFora, prenderNaParede, sentido } from './paredes.ts';
-import { type Ancora, type Croqui, doTipo, ehObjeto, type Parede, visivel } from './tipos.ts';
+import { type Ancora, type Croqui, doTipo, ehObjeto, type Elemento, type Parede, type Via, visivel } from './tipos.ts';
+import { desenhoDaVia, maisPertoNaLinha } from './vias.ts';
 
 export interface Guia {
   a: Ponto;
@@ -45,12 +46,15 @@ export interface OpcoesDoPonto {
 
 const EIXOS: Ponto[] = [0, 45, 90, 135].map((g) => ({ x: Math.cos((g * Math.PI) / 180), y: Math.sin((g * Math.PI) / 180) }));
 
+const pequeno = (e: Elemento, tol: number): boolean => (e.tipo === 'simbolo' || e.tipo === 'vestigio') && Math.max(e.largura, e.altura) < 1.5 * tol;
+
 export function encaixarPonto(croqui: Croqui, bruto: Ponto, tol: number, op: OpcoesDoPonto = {}): PontoEncaixado {
   const alvos = croqui.elementos.filter((e) => visivel(croqui, e) && !op.ignorar?.includes(e.id));
   const notaveis = op.soParedes
     ? []
     : alvos.flatMap((e) =>
-        e.tipo === 'cota' || e.tipo === 'texto' ? [] : pontosNotaveis(croqui.elementos, e).map((p) => ({ p, e })),
+        // Num símbolo pequeno, como um poste ou uma placa, não dá para mirar no canto: vale o centro.
+        e.tipo === 'cota' || e.tipo === 'texto' ? [] : pontosNotaveis(croqui.elementos, e).flatMap((p) => (p.chave !== 'c' && pequeno(e, tol) ? [] : [{ p, e }])),
       );
 
   // 1. Cantos e centros. O canto interno da parede ganha do externo.
@@ -87,6 +91,23 @@ export function encaixarPonto(croqui: Croqui, bruto: Ponto, tol: number, op: Opc
     return { ponto: p, ancora: ancoraNaFace(w, p), tipo: 'parede', guias: [] };
   }
   if (op.soParedes) return { ponto: bruto, tipo: 'livre', guias: [] };
+
+  // Meio-fio e borda de pista.
+  let fio: { v: Via; m: ReturnType<typeof peNoMeioFio> } | null = null;
+  for (const v of alvos) {
+    if (v.tipo !== 'via') continue;
+    const m = peNoMeioFio(v, bruto);
+    if (m.distancia < tol && (!fio || m.distancia < fio.m.distancia)) fio = { v, m };
+  }
+  if (fio) {
+    const { v, m } = fio;
+    if (op.origem) {
+      // Em linha reta até o meio-fio, a medida é a menor distância até ele.
+      const pe = maisPertoNaLinha(desenhoDaVia(v).bordas[m.borda]!, op.origem);
+      if (distancia(pe.ponto, m.ponto) < tol * 1.5 && pe.distancia > tol) return { ponto: pe.ponto, ancora: { id: v.id, ponto: `pe${m.borda}` }, tipo: 'parede', guias: [] };
+    }
+    return { ponto: m.ponto, ancora: ancoraNoMeioFio(v, m.borda, m.t), tipo: 'parede', guias: [] };
+  }
 
   // 3. Direções de 45 em 45 graus, parando na altura de um canto já desenhado.
   if (op.angulos && op.origem && distancia(op.origem, bruto) > tol) {

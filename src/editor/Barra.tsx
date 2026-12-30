@@ -2,6 +2,7 @@
 import { Icone, type NomeDoIcone } from '../comum/Icone.tsx';
 import type { Elemento } from '../dominio/tipos.ts';
 import {
+  abrirAmarracao,
   abrirPainel,
   agrupar,
   colocarTexto,
@@ -27,19 +28,27 @@ interface Botao {
 
 function ferramentas(e: EstadoDoEditor, larga: boolean): Botao[] {
   const { ferramenta, painel } = e;
-  const desenhando = ferramenta !== 'selecionar' && ferramenta !== 'parede' && ferramenta !== 'medida';
+  const desenhando = !['selecionar', 'medida', 'ponto-fixo', 'calibrar'].includes(ferramenta) && !(ferramenta === 'parede' && e.croqui?.tipo !== 'via' && e.croqui?.tipo !== 'veiculo');
+  const tipo = e.croqui?.tipo;
+  // Cada tipo de croqui tem à mão o que mais usa; o resto fica em Mais.
+  const propria: Botao =
+    tipo === 'via'
+      ? { icone: 'ponto-fixo', nome: 'Ponto fixo', fazer: () => usarFerramenta('ponto-fixo'), aceso: ferramenta === 'ponto-fixo' }
+      : { icone: 'parede', nome: 'Parede', fazer: () => usarFerramenta('parede'), aceso: ferramenta === 'parede' };
+  const texto: Botao = { icone: 'texto', nome: 'Texto', fazer: () => colocarTexto() };
   const lista: Botao[] = [
     { icone: 'selecionar', nome: 'Selecionar', fazer: pronto, aceso: ferramenta === 'selecionar' && (painel === null || painel === 'lista' || painel === 'camadas') },
-    { icone: 'parede', nome: 'Parede', fazer: () => usarFerramenta('parede'), aceso: ferramenta === 'parede' },
+    ...(tipo === 'via' || tipo === 'veiculo' ? [] : [propria]),
     { icone: 'simbolos', nome: 'Símbolos', fazer: () => abrirPainel('simbolos'), aceso: painel === 'simbolos' },
     { icone: 'vestigio', nome: 'Vestígio', fazer: () => abrirPainel('vestigio'), aceso: painel === 'vestigio' },
     { icone: 'medida', nome: 'Medida', fazer: () => usarFerramenta('medida'), aceso: ferramenta === 'medida' },
+    ...(tipo === 'via' ? [propria] : tipo === 'veiculo' ? [texto] : []),
   ];
   if (larga) {
-    lista.push({ icone: 'texto', nome: 'Texto', fazer: () => colocarTexto() });
+    if (tipo !== 'veiculo') lista.push(texto);
     lista.push({ icone: 'desenho', nome: 'Desenho', fazer: () => abrirPainel('desenho'), aceso: desenhando || painel === 'desenho' });
   }
-  const noMais = painel === 'mais' || painel === 'escala' || painel === 'comodo' || (!larga && (desenhando || painel === 'desenho'));
+  const noMais = painel === 'mais' || painel === 'calibrar' || ferramenta === 'calibrar' || (ferramenta === 'ponto-fixo' && tipo !== 'via') || painel === 'escala' || painel === 'comodo' || (!larga && (desenhando || painel === 'desenho'));
   lista.push({ icone: 'mais', nome: 'Mais', fazer: () => abrirPainel('mais'), aceso: noMais });
   return lista;
 }
@@ -69,7 +78,14 @@ function acoes(escolhidos: readonly Elemento[], larga: boolean): Botao[] {
     case 'abertura':
       return [...inicio, { icone: 'virar', nome: 'Virar', fazer: virarAbertura }, copia, trava, apaga, fim];
     case 'cota':
+    case 'referencia':
       return [...inicio, trava, apaga, fim];
+    case 'vestigio': {
+      const amarra: Botao = { icone: 'amarrar', nome: 'Amarrar', fazer: () => abrirAmarracao(e.id) };
+      // Só o número não tem lado para girar. No celular, travar o que tem desenho fica no formulário.
+      if (e.simbolo === null) return [...inicio, amarra, copia, trava, apaga, fim];
+      return [...inicio, amarra, gira, copia, ...(larga ? [trava] : []), apaga, fim];
+    }
     case 'norte':
     case 'imagem':
       return [...inicio, gira, trava, apaga, fim];

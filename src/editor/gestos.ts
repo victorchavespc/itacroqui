@@ -10,9 +10,20 @@ import type { PontoEncaixado } from '../dominio/encaixe.ts';
 import { distancia, meio, type Ponto, soma, sub, vezes } from '../dominio/geometria.ts';
 import { paredesPorMedir } from '../dominio/medidas.ts';
 import { type Croqui, type Elemento, type Parede, podeMexer } from '../dominio/tipos.ts';
-import { avisarParedeMedida, criarDesenho, criarMedida, selecionar } from './acoes.ts';
+import { presoPelaAmarracao } from '../dominio/acompanhar.ts';
+import {
+  abrirAmarracao,
+  avisarParedeMedida,
+  criarDesenho,
+  criarMedida,
+  escolherLugar,
+  lugaresParaEscolher,
+  marcarCalibracao,
+  marcarPontoFixo,
+  selecionar,
+} from './acoes.ts';
 import { type Alca, alcasDe } from './alcas.ts';
-import { arrastarAlca, arrastarElementos, type Condicoes, encaixarOuSoltar, type Passo } from './arrasto.ts';
+import { arrastarAlca, arrastarElementos, type Condicoes, encaixarOuSoltar, type Passo, semLugarFixo } from './arrasto.ts';
 import { croquiAtual, ensaiar, gravar, ler, mudar, pararVista, verTudo } from './estado.ts';
 import { elementoEm, elementosNoLaco } from './toque.ts';
 import { aproximar, enquadrar, paraLocal, pxPorMetro, telaLarga, type Vista } from './vista.ts';
@@ -34,6 +45,8 @@ type Gesto =
   | { tipo: 'laco'; a: Ponto }
   | { tipo: 'traco'; pontos: Ponto[]; ultimo: Ponto }
   | { tipo: 'ponto'; em: Ponto; preso: PontoEncaixado; arrastou: boolean }
+  /** Escolha entre os lugares possíveis de um vestígio amarrado. */
+  | { tipo: 'lugar'; em: Ponto; posicao: number }
   | { tipo: 'fim' };
 
 export interface Ponteiro {
@@ -91,6 +104,11 @@ export class Gestos {
     }
     const { ferramenta } = ler();
     if (ferramenta === 'selecionar') {
+      const lugar = this.lugarEm(e.p);
+      if (lugar !== null) {
+        this.g = { tipo: 'lugar', em: e.p, posicao: lugar };
+        return;
+      }
       const alca = this.alcaEm(e.p);
       const alvo = alca ? null : this.elementoNa(e.p);
       this.g = { tipo: 'espera', em: e.p, alvo, alca, somar: e.somar || ler().varios };
@@ -144,7 +162,7 @@ export class Gestos {
         return;
       }
       case 'ponto': {
-        if (!ler().inicio && distancia(p, g.em) > ARRASTO_DE_DESENHO) {
+        if (!ler().inicio && ler().ferramenta !== 'ponto-fixo' && distancia(p, g.em) > ARRASTO_DE_DESENHO) {
           g.arrastou = true;
           mudar({ inicio: g.preso });
         }
@@ -152,6 +170,10 @@ export class Gestos {
         mudar({ alvo: preso, guias: preso.guias, lupa: e.dedo ? p : null });
         return;
       }
+      case 'lugar':
+        // Arrastou: queria deslocar a folha.
+        if (distancia(p, g.em) > folga().inicio * 2) this.g = ler().ajustada ? { tipo: 'fim' } : { tipo: 'vista', em: g.em, vista: ler().vista };
+        return;
       case 'fim':
         return;
     }
@@ -197,6 +219,8 @@ export class Gestos {
       }
       case 'ponto':
         return this.marcarPonto(g, this.encaixar(e.p));
+      case 'lugar':
+        return escolherLugar(g.posicao);
       case 'vista':
       case 'fim':
         return;
@@ -233,12 +257,30 @@ export class Gestos {
   }
 
   private encaixar(p: Ponto): PontoEncaixado {
-    const { inicio } = ler();
-    return encaixarOuSoltar(croquiAtual(), noLocal(p), this.condicoes().tol, {
+    const { inicio, ferramenta } = ler();
+    const croqui = croquiAtual();
+    // Na foto o ponto vai exatamente onde a pessoa toca: nada nela serve de encaixe.
+    if (ferramenta === 'calibrar') return { ponto: noLocal(p), tipo: 'livre', guias: [] };
+    if (ferramenta === 'ponto-fixo') {
+      const ignorar = semLugarFixo(croqui).filter((id) => achar(croqui, id)?.tipo !== 'referencia');
+      return encaixarOuSoltar(croqui, noLocal(p), this.condicoes().tol, { ignorar });
+    }
+    return encaixarOuSoltar(croqui, noLocal(p), this.condicoes().tol, {
       angulos: true,
       ...(inicio ? { origem: inicio.ponto } : {}),
       ...(inicio?.ancora ? { ancoraDaOrigem: inicio.ancora } : {}),
     });
+  }
+
+  /** Lugar possível do vestígio que foi tocado. */
+  private lugarEm(p: Ponto): number | null {
+    const e = ler();
+    const opcoes = lugaresParaEscolher(e);
+    if (!opcoes) return null;
+    const local = noLocal(p);
+    const distancias = opcoes.lugares.map((l) => distancia(l, local));
+    const menor = Math.min(...distancias);
+    return menor <= Math.max(folga().alca / px(), 6 * ambienteDe(croquiAtual()).mm) ? distancias.indexOf(menor) : null;
   }
 
   private elementoNa(p: Ponto): Elemento | null {
@@ -283,11 +325,16 @@ export class Gestos {
     const { alvo } = g;
     if (alvo && !g.somar) {
       const escolhido = selecao.includes(alvo.id);
-      const parado = alvo.tipo === 'parede' || alvo.tipo === 'imagem';
+      const parado = alvo.tipo === 'parede' || alvo.tipo === 'imagem' || alvo.tipo === 'via';
       // Com o dedo, só arrasta de primeira o que é seguro arrastar: mover parede sem querer muda o cômodo.
       const dePrimeira = !e.dedo || (ajustada && !parado);
       if (podeMexer(croqui, alvo) && (escolhido || dePrimeira)) {
         if (!escolhido) selecionar([alvo.id]);
+        if (ler().selecao.length === 1 && presoPelaAmarracao(croqui, alvo)) {
+          this.g = { tipo: 'fim' };
+          avisar({ texto: 'O lugar deste vestígio vem das distâncias digitadas.', acao: { nome: 'Mudar', fazer: () => abrirAmarracao(alvo.id) } });
+          return;
+        }
         this.g = { tipo: 'mover', em: g.em, base: croqui, ids: ler().selecao, impedidas: [] };
         return this.move(e);
       }
@@ -329,6 +376,7 @@ export class Gestos {
   private marcarPonto(g: Extract<Gesto, { tipo: 'ponto' }>, fim: PontoEncaixado): void {
     const { inicio, ferramenta } = ler();
     mudar({ alvo: null, guias: [], ...semLupa });
+    if (ferramenta === 'ponto-fixo') return marcarPontoFixo(fim);
     if (!inicio) {
       mudar({ inicio: fim });
       return;
@@ -356,6 +404,7 @@ export class Gestos {
       return;
     }
     if (ferramenta === 'medida') return criarMedida(inicio, fim);
+    if (ferramenta === 'calibrar') return marcarCalibracao(inicio.ponto, fim.ponto);
     const novo = criarDesenho(ferramenta, [inicio.ponto, fim.ponto]);
     if (novo) gravar(inserir(croqui, [novo]), { inicio: null, ferramenta: 'selecionar', selecao: [novo.id], painel: telaLarga() ? 'editar' : null });
     else mudar({ inicio: null });
@@ -375,6 +424,7 @@ export class Gestos {
     if (this.g?.tipo === 'mover') return 'grabbing';
     if (ler().ferramenta !== 'selecionar') return 'crosshair';
     if (this.g) return '';
+    if (this.lugarEm(p) !== null) return 'pointer';
     const alca = this.alcaEm(p)?.alca;
     if (alca) return alca.tipo === 'girar' ? 'grab' : alca.tipo === 'tamanho' ? 'nwse-resize' : 'move';
     return this.elementoNa(p) ? 'move' : 'default';

@@ -2,6 +2,10 @@ export const TINTA = '#15181b';
 export const AMARELO = '#ffd21f';
 export const COR_DA_PAREDE = '#33383d';
 export const CINZA_CLARO = '#e6e7e6';
+export const ASFALTO = '#e3e5e3';
+export const ACOSTAMENTO = '#f2f3f1';
+/** Linhas de amarração: presentes, mas atrás dos vestígios. */
+export const COR_DA_AMARRACAO = '#565c62';
 
 export const COR_DA_LINHA = { preto: TINTA, cinza: '#7b8187', vermelho: '#c0231c', azul: '#0a57d6' } as const;
 

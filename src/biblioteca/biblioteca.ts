@@ -3,6 +3,8 @@
 import { z } from 'zod';
 import manifesto from '../../biblioteca/manifest.json';
 import { type Base, esquemaBase } from '../dominio/bases.ts';
+import { esquemaVeiculo, type Veiculo, VISTAS } from '../dominio/veiculos.ts';
+import { esquemaViaPronta, type ViaPronta } from '../dominio/vias.ts';
 import { type DesenhoVetorial, lerSvg } from './svg.ts';
 
 const esquemaCategoria = z.object({ id: z.string(), nome: z.string() });
@@ -27,6 +29,13 @@ export const esquemaSimbolo = z.object({
   minimoMm: z.number().positive().optional(),
   /** Largura e altura mudam juntas. */
   proporcional: z.boolean().default(false),
+  /** O que a trena alcança além do centro: os quatro cantos de um veículo, as duas pontas de uma marca comprida. */
+  medir: z.enum(['centro', 'cantos', 'pontas']).default('centro'),
+  /**
+   * Como o símbolo entra quando é posto sobre uma via: ao longo dela, atravessado, ou atravessado de borda a borda da
+   * pista. Só vale na hora de colocar.
+   */
+  naVia: z.enum(['ao-longo', 'atravessado', 'de-borda-a-borda']).optional(),
   /** Pode ser espelhado sem mudar de significado. */
   espelhavel: z.boolean().default(true),
   /** Outras palavras que acham o símbolo na busca. */
@@ -55,9 +64,13 @@ export const simbolos: Simbolo[] = validos(manifesto.simbolos, esquemaSimbolo, '
   return existe;
 });
 export const bases: Base[] = validos(manifesto.bases, esquemaBase, 'cômodo');
+export const vias: ViaPronta[] = validos(manifesto.vias, esquemaViaPronta, 'via');
 
 const porId = new Map(simbolos.map((s) => [s.id, s]));
 export const acharSimbolo = (id: string): Simbolo | undefined => porId.get(id);
+
+/** Só entra na lista o veículo que tem todas as vistas desenhadas. */
+export const veiculos: Veiculo[] = validos(manifesto.veiculos, esquemaVeiculo, 'veículo').filter((v) => VISTAS.every((vista) => porId.has(`${v.id}-${vista}`)));
 
 /** Símbolo pronto para desenhar: em traços, ou como imagem quando o arquivo não permite traços. */
 export type Arte = { tipo: 'tracos'; desenho: DesenhoVetorial } | { tipo: 'imagem'; endereco: string };

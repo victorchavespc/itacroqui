@@ -2,13 +2,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import manifesto from '../../biblioteca/manifest.json';
-import { acharSimbolo, arteDoSimbolo, bases, buscarSimbolos, categorias, simbolos } from '../../src/biblioteca/biblioteca.ts';
+import { acharSimbolo, arteDoSimbolo, bases, buscarSimbolos, categorias, simbolos, vias } from '../../src/biblioteca/biblioteca.ts';
 import { lerSvg } from '../../src/biblioteca/svg.ts';
 
 describe('manifest.json', () => {
   it('nenhum item foi ignorado por erro', () => {
     expect(simbolos).toHaveLength(manifesto.simbolos.length);
     expect(bases).toHaveLength(manifesto.bases.length);
+    expect(vias).toHaveLength(manifesto.vias.length);
     expect(new Set(simbolos.map((s) => s.id)).size).toBe(simbolos.length);
     expect(simbolos.every((s) => categorias.some((c) => c.id === s.categoria))).toBe(true);
   });

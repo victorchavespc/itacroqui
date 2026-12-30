@@ -1,6 +1,7 @@
 // Uma linha que diz sempre o próximo passo.
+import { presoPelaAmarracao } from '../dominio/acompanhar.ts';
 import { podeMexer } from '../dominio/tipos.ts';
-import { selecionados } from './acoes.ts';
+import { lugaresParaEscolher, selecionados } from './acoes.ts';
 import { type EstadoDoEditor, useEditor } from './estado.ts';
 import { telaLarga } from './vista.ts';
 
@@ -13,6 +14,11 @@ export function textoDaAjuda(e: EstadoDoEditor): string {
       return inicio ? `${toque} onde a parede termina.` : `${toque} onde a parede começa.`;
     case 'medida':
       return inicio ? `${toque} no segundo ponto.` : `${toque} no primeiro ponto da medida. Ela gruda em cantos e vestígios.`;
+    case 'ponto-fixo':
+      return `${toque} no ponto fixo: canto de parede, poste, meio-fio.`;
+    case 'calibrar':
+      if (e.painel === 'editar') return 'Digite a distância real entre os dois pontos.';
+      return inicio ? `${toque} no segundo ponto da imagem.` : `${toque} no primeiro ponto da imagem, bem em cima dele.`;
     case 'linha':
     case 'seta':
       return inicio ? `${toque} onde termina.` : `${toque} onde começa, ou arraste de um ponto ao outro.`;
@@ -24,11 +30,14 @@ export function textoDaAjuda(e: EstadoDoEditor): string {
     case 'selecionar':
       break;
   }
+  if (lugaresParaEscolher(e)?.escolhido === null) return `${toque} no lugar certo do vestígio, no desenho.`;
+  if (e.painel === 'amarrar') return 'Marque os pontos fixos e digite as distâncias que você mediu.';
   const escolhidos = selecionados(e);
   if (varios && selecao.length < 2) return `${toque} em cada objeto que quer juntar.`;
   if (escolhidos.length > 1) return `${escolhidos.length} objetos escolhidos. Arraste para mover todos juntos.`;
   const x = escolhidos[0];
   if (!x) {
+    if (croqui.elementos.length === 0 && (croqui.tipo === 'via' || croqui.tipo === 'veiculo')) return `${toque} em Símbolos para começar.`;
     if (croqui.elementos.length === 0) return `${toque} em Parede para desenhar o cômodo, ou em Símbolos.`;
     return dedo ? 'Toque em um objeto para mover ou editar. Use dois dedos para aproximar.' : 'Clique em um objeto para mover ou editar. Use a roda do mouse para aproximar.';
   }
@@ -40,7 +49,12 @@ export function textoDaAjuda(e: EstadoDoEditor): string {
     case 'abertura':
       return 'Arraste ao longo da parede. Virar muda o lado que abre.';
     case 'vestigio':
+      if (presoPelaAmarracao(croqui, x)) return 'Está no lugar que as distâncias dizem. Para mudar, toque em Amarrar.';
       return `Arraste até o lugar certo. ${formulario} para escrever a descrição.`;
+    case 'via':
+      return `Puxe as pontas para mostrar mais ou menos da via. ${formulario} para as medidas.`;
+    case 'referencia':
+      return `Arraste até o ponto exato. ${formulario} para dizer o que ele é.`;
     case 'cota':
       return x.medida.tipo === 'calculada' ? `${formulario} para digitar a medida. Arraste para afastar a linha.` : 'Arraste para afastar a linha, ou puxe as pontas.';
     case 'linha':

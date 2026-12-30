@@ -4,7 +4,8 @@
 // de segurança do site barra: com um croqui grande o arquivo nunca ficava pronto.
 import { strFromU8, strToU8, unzipSync, type Zippable, zipSync } from 'fflate';
 import { novoId } from '../dominio/croqui.ts';
-import { type Croqui, esquemaCroqui, VERSAO_DO_FORMATO } from '../dominio/tipos.ts';
+import { ArquivoInvalido, migrar } from '../dominio/formato.ts';
+import { type Croqui, esquemaCroqui } from '../dominio/tipos.ts';
 import type { FotoGuardada } from './banco.ts';
 
 export interface CroquiComFotos {
@@ -12,7 +13,7 @@ export interface CroquiComFotos {
   fotos: FotoGuardada[];
 }
 
-export class ArquivoInvalido extends Error {}
+export { ArquivoInvalido, migrar };
 
 const EXTENSAO: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png' };
 const TIPO: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png' };
@@ -46,14 +47,6 @@ function abrirZip(bytes: Uint8Array): Record<string, Uint8Array> {
   } catch (erro) {
     throw erro instanceof ArquivoInvalido ? erro : new ArquivoInvalido('Este não é um arquivo .croqui.');
   }
-}
-
-/** Leva um croqui gravado por uma versão anterior até o formato atual. */
-export function migrar(dados: unknown): unknown {
-  const versao = typeof dados === 'object' && dados !== null && 'versao' in dados ? Number(dados.versao) : NaN;
-  if (!Number.isInteger(versao) || versao < 1) throw new ArquivoInvalido('Este arquivo .croqui está danificado.');
-  if (versao > VERSAO_DO_FORMATO) throw new ArquivoInvalido('Este arquivo foi feito numa versão mais nova do site. Feche e abra o itacroqui para atualizar.');
-  return dados;
 }
 
 function lerUm(conteudo: Record<string, Uint8Array>, nome: string): CroquiComFotos {

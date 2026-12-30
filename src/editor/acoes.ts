@@ -17,31 +17,45 @@ import {
   inserir,
   mover,
   novoId,
+  numerar as numerarNoCroqui,
   ordenar as ordenarNoCroqui,
   remover,
+  semAmarracao,
+  tirarNumero as tirarNumeroNoCroqui,
   travar as travarNoCroqui,
   trocar,
 } from '../dominio/croqui.ts';
+import { acompanhar, afastarNumero, presoPelaAmarracao } from '../dominio/acompanhar.ts';
+import { lugaresPossiveis, proximaLetra, referenciasEmOrdem } from '../dominio/amarracao.ts';
+import { calibracoesDe, calibrar, fotoDaCota, pontaNaFoto, pontosProximos } from '../dominio/calibracao.ts';
+import { dentroDaFoto } from '../dominio/ancoras.ts';
 import { encaixarAbertura, encaixarObjeto, type PontoEncaixado } from '../dominio/encaixe.ts';
-import { distancia, type Ponto, soma } from '../dominio/geometria.ts';
-import { type Medivel, temEscala } from '../dominio/medidas.ts';
+import { caixaDosPontos, cantosGirados, distancia, type Ponto, soma } from '../dominio/geometria.ts';
+import { desenhoEmEscala, FONTE_PENDENTE, type Medivel, temEscala } from '../dominio/medidas.ts';
 import { escreverMedida } from '../dominio/numeros.ts';
+import { caixaDaVia, comMedida, eixoPerto, type MedidasDigitadas, montarVia, naPista, type ViaPronta } from '../dominio/vias.ts';
 import { MARCADOR_MM, NORTE_MM, tamanhoDesenhado } from '../dominio/papel.ts';
 import { comprimento, corpoDaParede, prenderNaParede } from '../dominio/paredes.ts';
 import {
   type Abertura,
+  type Amarracao,
   type Cota,
   type Croqui,
   doTipo,
   type Elemento,
+  type Imagem,
   type Medida,
+  type MedidaDaAmarracao,
+  type MedidaDaVia,
   type Parede,
   podeMexer,
+  type Referencia,
   type Vestigio,
+  type Via,
 } from '../dominio/tipos.ts';
 import { proximoNumero } from '../dominio/vestigios.ts';
 import { avisar } from '../comum/avisos.ts';
-import { croquiAtual, type EstadoDoEditor, type Ferramenta, gravar, ler, mudar, type Painel } from './estado.ts';
+import { type Amarrando, croquiAtual, desfazer, type EstadoDoEditor, type Ferramenta, gravar, ler, mudar, type Painel, verTudo } from './estado.ts';
 import { ateOElemento } from './toque.ts';
 import { paraLocal, pxPorMetro, telaLarga } from './vista.ts';
 
@@ -50,17 +64,17 @@ const CALCULADA: Medida = { tipo: 'calculada' };
 // ---------------------------------------------------------------- ferramentas e painéis
 
 export function usarFerramenta(ferramenta: Ferramenta): void {
-  mudar({ ferramenta, selecao: [], painel: null, inicio: null, alvo: null, guias: [], rascunho: null, varios: false, ultimaParede: null });
+  mudar({ ferramenta, selecao: [], painel: null, inicio: null, alvo: null, guias: [], rascunho: null, varios: false, ultimaParede: null, amarrando: null });
 }
 
 export function abrirPainel(painel: Painel | null): void {
   const { ferramenta } = ler();
-  mudar({ painel, ...(painel && ferramenta !== 'selecionar' ? { ferramenta: 'selecionar', inicio: null, ultimaParede: null } : {}), ...(painel && painel !== 'editar' ? { selecao: [], varios: false } : {}) });
+  mudar({ painel, ...(painel && ferramenta !== 'selecionar' ? { ferramenta: 'selecionar', inicio: null, ultimaParede: null } : {}), ...(painel && painel !== 'editar' && painel !== 'amarrar' ? { selecao: [], varios: false } : {}) });
 }
 
 /** Volta ao estado de repouso: nada selecionado, nenhuma ferramenta de desenho. */
 export function pronto(): void {
-  mudar({ ferramenta: 'selecionar', selecao: [], painel: null, inicio: null, alvo: null, guias: [], rascunho: null, varios: false, ultimaParede: null });
+  mudar({ ferramenta: 'selecionar', selecao: [], painel: null, inicio: null, alvo: null, guias: [], rascunho: null, varios: false, ultimaParede: null, amarrando: null });
 }
 
 export function selecionar(ids: readonly string[]): void {
@@ -72,7 +86,7 @@ export function selecionar(ids: readonly string[]): void {
   let proximo: Painel | null = null;
   if (telaLarga()) proximo = nova.length > 0 ? 'editar' : painel === 'editar' ? null : painel;
   else if (painel === 'editar' && nova.length === 1) proximo = 'editar';
-  mudar({ selecao: nova, painel: proximo });
+  mudar({ selecao: nova, painel: proximo, amarrando: null });
 }
 
 export const selecionados = (e: EstadoDoEditor): Elemento[] => {
@@ -95,7 +109,7 @@ function centroDaVista(): Ponto {
  * O mais perto possível do ponto, sem cobrir o que já está desenhado. `numero` é onde fica o marcador do
  * vestígio, contado a partir do objeto.
  */
-function lugarLivre(croqui: Croqui, p: Ponto, o: { largura: number; altura: number } = { largura: 0, altura: 0 }, numero: Ponto | null = null): Ponto {
+function lugarLivre(croqui: Croqui, p: Ponto, o: { largura: number; altura: number; naVia?: Simbolo['naVia'] } = { largura: 0, altura: 0 }, numero: Ponto | null = null): Ponto {
   const amb = ambienteDe(croqui);
   // O ideal é sobrar espaço para o dedo; depois, caber inteiro; se nem isso der, ao menos o lado menor.
   const [maior, menor] = [Math.max(o.largura, o.altura) / 2, Math.min(o.largura, o.altura) / 2];
@@ -109,8 +123,12 @@ function lugarLivre(croqui: Croqui, p: Ponto, o: { largura: number; altura: numb
       perto.push({ x: p.x + Math.cos(a) * passo * volta, y: p.y + Math.sin(a) * passo * volta });
     }
   }
-  const candidatos = perto.filter((q) => q.x > folha.x && q.y > folha.y && q.x < folha.x + folha.largura && q.y < folha.y + folha.altura);
-  const estorvos = croqui.elementos.filter((e) => e.tipo !== 'imagem');
+  const dentro = perto.filter((q) => q.x > folha.x && q.y > folha.y && q.x < folha.x + folha.largura && q.y < folha.y + folha.altura);
+  // O que é de via fica na pista, se houver uma por perto.
+  const vias = o.naVia ? doTipo(croqui.elementos, 'via') : [];
+  const deVia = dentro.filter((q) => vias.some((v) => naPista(v, q)));
+  const candidatos = deVia.length > 0 ? deVia : dentro;
+  const estorvos = croqui.elementos.filter((e) => e.tipo !== 'imagem' && e.tipo !== 'via');
   const cabe = (q: Ponto, raio: number) =>
     estorvos.every(
       (e) => ateOElemento(croqui, e, q, amb) >= raio && (!numero || ateOElemento(croqui, e, soma(q, numero), amb) >= (MARCADOR_MM + 2) * amb.mm),
@@ -130,11 +148,19 @@ export function colocarSimbolo(id: string, onde?: Ponto): void {
   if (!s) return;
   if (s.encaixe) return colocarAbertura(s, onde);
   if (s.vestigio) return colocarVestigio(s, onde);
-  const p = onde ?? lugarLivre(croqui, centroDaVista(), s);
-  const r = { ...p, largura: s.largura, altura: s.altura, giro: 0 };
-  const { dx, dy } = ler().encaixe && onde ? encaixarObjeto(croqui, r, 14 / pxPorMetro(croqui, ler().vista), []) : { dx: 0, dy: 0 };
-  const novo: Elemento = { id: novoId(), tipo: 'simbolo', simbolo: s.id, x: p.x + dx, y: p.y + dy, giro: 0, largura: s.largura, altura: s.altura, espelhar: false, travado: false };
+  const { p, giro, largura } = sobreAVia(croqui, s, onde ?? lugarLivre(croqui, centroDaVista(), s));
+  const r = { ...p, largura, altura: s.altura, giro };
+  const { dx, dy } = ler().encaixe && onde && !s.naVia ? encaixarObjeto(croqui, r, 14 / pxPorMetro(croqui, ler().vista), []) : { dx: 0, dy: 0 };
+  const novo: Elemento = { id: novoId(), tipo: 'simbolo', simbolo: s.id, x: p.x + dx, y: p.y + dy, giro, largura, altura: s.altura, espelhar: false, travado: false };
   colocado(inserir(croqui, [novo]), novo.id);
+}
+
+/** Sinalização, veículo e marca comprida entram alinhados com a pista. O Perito gira depois, se for o caso. */
+function sobreAVia(croqui: Croqui, s: Simbolo | null, p: Ponto): { p: Ponto; giro: number; largura: number } {
+  const eixo = s?.naVia ? eixoPerto(doTipo(croqui.elementos, 'via'), p) : null;
+  const largura = s?.largura ?? 0.05;
+  if (!eixo) return { p, giro: 0, largura };
+  return s?.naVia === 'de-borda-a-borda' ? { p: eixo.ponto, giro: eixo.giro, largura: eixo.largura } : { p, giro: eixo.giro, largura };
 }
 
 function colocado(croqui: Croqui, id: string): void {
@@ -185,7 +211,12 @@ export function colocarVestigio(s: Simbolo | null, onde?: Ponto): void {
   const base = { largura: s?.largura ?? 0.05, altura: s?.altura ?? 0.05 };
   const t = tamanhoDesenhado({ simbolo: s?.id ?? null, ...base }, amb);
   const marcadorMm = s ? { dx: t.largura / 2 / amb.mm + MARCADOR_MM + 1.4, dy: -Math.min(t.altura / 2 / amb.mm, 5) } : { dx: 0, dy: 0 };
-  const p = onde ?? lugarLivre(croqui, centroDaVista(), t, s ? { x: marcadorMm.dx * amb.mm, y: marcadorMm.dy * amb.mm } : null);
+  const livre = onde ?? lugarLivre(croqui, centroDaVista(), { ...t, ...(s?.naVia ? { naVia: s.naVia } : {}) }, s ? { x: marcadorMm.dx * amb.mm, y: marcadorMm.dy * amb.mm } : null);
+  const { p, giro } = sobreAVia(croqui, s, livre);
+  // Deitado sobre a via, o símbolo fica mais largo que alto: o número vai para cima dele.
+  const c = caixaDosPontos(cantosGirados({ x: 0, y: 0 }, t.largura, t.altura, giro));
+  const lado = MARCADOR_MM + 1.4;
+  const noAlto = c.largura > c.altura;
   const novo: Vestigio = {
     id: novoId(),
     tipo: 'vestigio',
@@ -193,10 +224,11 @@ export function colocarVestigio(s: Simbolo | null, onde?: Ponto): void {
     descricao: s ? descricaoPadrao(s) : `Vestígio ${numero}`,
     simbolo: s?.id ?? null,
     ...p,
-    giro: 0,
+    giro,
     ...base,
     espelhar: false,
-    marcadorMm,
+    marcadorMm: giro === 0 ? marcadorMm : { dx: noAlto ? 0 : c.largura / 2 / amb.mm + lado, dy: noAlto ? -(c.altura / 2 / amb.mm + lado) : 0 },
+    medir: s?.medir ?? 'centro',
     travado: false,
   };
   colocado(inserir(croqui, [novo]), novo.id);
@@ -243,6 +275,18 @@ export function colocarComodo(base: Base, medidas: MedidasDoComodo, comMoveis: b
   gravar(primeiro ? { ...comNovos, emEscala: true } : comNovos, { selecao: novos.map((e) => e.id), painel: null, ferramenta: 'selecionar', varios: false });
 }
 
+/** Mais uma via no croqui, abaixo do que já existe. */
+export function colocarVia(base: ViaPronta, medidas: MedidasDigitadas): void {
+  const croqui = croquiAtual();
+  const nova = montarVia(base, medidas, novoId());
+  const c = caixaDoConteudo(croqui, ambienteDe(croqui));
+  const altura = caixaDaVia(nova);
+  const onde = c ? { x: c.x + c.largura / 2, y: c.y + c.altura - altura.y } : { x: 0, y: 0 };
+  const primeira = !c && Object.keys(nova.medidas).length > 0;
+  const com = inserir(croqui, [{ ...nova, ...onde }]);
+  gravar(primeira ? { ...com, emEscala: true } : com, { selecao: [nova.id], painel: telaLarga() ? 'editar' : null, ferramenta: 'selecionar', varios: false });
+}
+
 // ---------------------------------------------------------------- desenhar com dois pontos
 
 /** Medida entre dois pontos. Se forem as duas pontas da mesma parede, mostra a medida da própria parede. */
@@ -253,8 +297,10 @@ export function criarMedida(a: PontoEncaixado, b: PontoEncaixado): void {
     gravar(trocar<Parede>(croqui, mesma.id, (w) => ({ ...w, mostrarMedida: true })), { selecao: [mesma.id], painel: 'editar', inicio: null, alvo: null });
     return;
   }
-  const ponta = (p: PontoEncaixado) => (p.ancora ? { ...p.ponto, ancora: p.ancora } : { ...p.ponto });
-  const nova: Cota = { id: novoId(), tipo: 'cota', a: ponta(a), b: ponta(b), afastamentoMm: 0, medida: CALCULADA, travado: false };
+  // Dois pontos soltos em cima da imagem são dois pontos da imagem.
+  const foto = !a.ancora && !b.ancora ? doTipo(croqui.elementos, 'imagem').find((f) => dentroDaFoto(f, a.ponto) && dentroDaFoto(f, b.ponto)) : undefined;
+  const ponta = (p: PontoEncaixado) => (foto ? pontaNaFoto(foto, p.ponto) : p.ancora ? { ...p.ponto, ancora: p.ancora } : { ...p.ponto });
+  const nova: Cota = { id: novoId(), tipo: 'cota', a: ponta(a), b: ponta(b), afastamentoMm: 0, medida: CALCULADA, mostrar: true, travado: false };
   gravar(inserir(croqui, [nova]), { selecao: [nova.id], painel: 'editar', inicio: null, alvo: null });
 }
 
@@ -285,6 +331,8 @@ export function alterar(id: string, campos: Record<string, unknown>): void {
 
 const naSelecao = () => ler().selecao;
 
+const lista = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
+
 export function excluir(ids = naSelecao()): void {
   const croqui = croquiAtual();
   const alvos = ids.filter((id) => {
@@ -295,7 +343,14 @@ export function excluir(ids = naSelecao()): void {
     avisar({ texto: 'Está travado. Toque em Destravar para poder excluir.', erro: true });
     return;
   }
+  const amarrados = doTipo(croqui.elementos, 'vestigio').filter((v) => !alvos.includes(v.id) && v.amarracao?.refs.some((r) => alvos.includes(r)));
   gravar(remover(croqui, alvos), { selecao: [], painel: null, varios: false });
+  if (amarrados.length === 0) return;
+  const numeros = lista.format(amarrados.map((v) => String(v.numero)));
+  avisar({
+    texto: amarrados.length === 1 ? `O vestígio ${numeros} perdeu a amarração: ela partia desse ponto.` : `Os vestígios ${numeros} perderam a amarração: ela partia desse ponto.`,
+    acao: { nome: 'Desfazer', fazer: desfazer },
+  });
 }
 
 export function duplicar(): void {
@@ -363,7 +418,31 @@ export function definirMedida(id: string, medida: Medida): void {
   if (e?.tipo === 'parede') {
     const comMostrar = trocar<Parede>(croqui, id, (w) => ({ ...w, mostrarMedida: medida.tipo === 'calculada' ? w.mostrarMedida : true }));
     gravar(definirMedidaDaParede(comMostrar, id, medida));
-  } else if (e?.tipo === 'cota') gravar(trocar<Cota>(croqui, id, (c) => ({ ...c, medida })));
+  } else if (e?.tipo === 'cota') {
+    const com = trocar<Cota>(croqui, id, (c) => ({ ...c, medida }));
+    if (medida.tipo === 'calculada' || !calibraSozinha(com, id)) return gravar(com);
+    gravar({ ...calibrar(com, id, medida.valor), emEscala: true }, { ferramenta: 'selecionar' });
+    // Em metros a imagem mudou de tamanho; na tela ela continua onde estava.
+    verTudo(false);
+  }
+}
+
+/** Esta é a única medida digitada sobre a imagem? Então é ela que diz o tamanho da imagem. */
+export function calibraSozinha(croqui: Croqui, id: string): boolean {
+  const c = achar(croqui, id);
+  const foto = c?.tipo === 'cota' ? fotoDaCota(croqui.elementos, c) : undefined;
+  return !!foto && !foto.perspectiva && calibracoesDe(croqui.elementos, foto).every((x) => x.id === id);
+}
+
+export function definirMedidaDaVia(id: string, campo: MedidaDaVia, medida: Medida): void {
+  const croqui = croquiAtual();
+  const v = achar(croqui, id);
+  if (v?.tipo !== 'via') return;
+  const nova = comMedida(v, campo, medida);
+  if (medida.tipo === 'calculada') {
+    const { [campo]: _, ...outras } = nova.medidas;
+    gravar(trocar<Via>(croqui, id, () => ({ ...nova, medidas: outras })));
+  } else gravar(trocar<Via>(croqui, id, () => nova));
 }
 
 /** Leva o desenho até a medida digitada. Null quando não dá para saber o que mover. */
@@ -376,13 +455,15 @@ export function fecharEdicao(): void {
   const { selecao, ferramenta } = ler();
   const croqui = croquiAtual();
   const e = selecao.length === 1 ? achar(croqui, selecao[0]!) : undefined;
+  // Dois pontos na imagem sem a distância real não dizem nada.
   const vazia = e?.tipo === 'cota' && e.medida.tipo === 'calculada' && !temEscala(croqui);
   if (vazia) {
     gravar(remover(croqui, [e.id]), { selecao: [], painel: null });
     avisar({ texto: 'Medida descartada. Sem escala, só aparece o número que você digitar.' });
     return;
   }
-  mudar({ painel: null, ...(ferramenta === 'medida' ? { selecao: [] } : {}) });
+  if (ferramenta === 'calibrar' || (e?.tipo === 'cota' && fotoDaCota(croqui.elementos, e))) return pronto();
+  mudar({ painel: null, amarrando: null, ...(ferramenta === 'medida' ? { selecao: [] } : {}) });
 }
 
 /** Distância da porta ou janela até cada canto do cômodo, da esquerda para a direita ou de cima para baixo. */
@@ -399,3 +480,209 @@ export function distanciasDoCanto(croqui: Croqui, o: Abertura): { nome: string; 
   const nomes = deitada ? ['esquerdo', 'direito'] : ['de cima', 'de baixo'];
   return lados.map((l, i) => ({ ...l, nome: nomes[i]! }));
 }
+
+// ---------------------------------------------------------------- calibrar a imagem
+
+const imagens = (croqui: Croqui): Imagem[] => doTipo(croqui.elementos, 'imagem');
+
+export function comecarCalibracao(): void {
+  const fotos = imagens(croquiAtual());
+  if (fotos.length === 0) return avisar({ texto: 'Este croqui não tem foto ou planta.' });
+  if (fotos.every((f) => f.perspectiva)) {
+    return avisar({ texto: 'Foto em perspectiva não pode ser calibrada: a distância muda com a profundidade. O croqui fica sem escala.' });
+  }
+  usarFerramenta('calibrar');
+}
+
+/** Os dois pontos marcados na imagem viram uma medida, à espera da distância real. */
+export function marcarCalibracao(a: Ponto, b: Ponto): void {
+  const croqui = croquiAtual();
+  const foto = imagens(croqui).find((f) => !f.perspectiva && dentroDaFoto(f, a) && dentroDaFoto(f, b));
+  if (!foto) {
+    mudar({ inicio: null });
+    return avisar({ texto: 'Marque os dois pontos dentro da imagem.', erro: true });
+  }
+  const nova: Cota = { id: novoId(), tipo: 'cota', a: pontaNaFoto(foto, a), b: pontaNaFoto(foto, b), afastamentoMm: 0, medida: CALCULADA, mostrar: true, travado: false };
+  gravar(inserir(croqui, [nova]), { selecao: [nova.id], painel: 'editar', inicio: null, alvo: null });
+  if (pontosProximos(foto, a, b)) avisar({ texto: 'Os dois pontos estão perto um do outro. Com pontos mais afastados o erro é menor.' });
+}
+
+/** Foto em perspectiva: a medida digitada sobre ela continua escrita, mas não dá escala. */
+export function definirPerspectiva(perspectiva: boolean): void {
+  const croqui = croquiAtual();
+  gravar({ ...croqui, elementos: croqui.elementos.map((e) => (e.tipo === 'imagem' ? { ...e, perspectiva } : e)) });
+}
+
+// ---------------------------------------------------------------- pontos fixos
+
+/** Como o Perito provavelmente vai chamar o lugar. Ele muda se quiser. */
+function nomeDoLugar(croqui: Croqui, p: PontoEncaixado, letra: string): string {
+  const e = p.ancora ? achar(croqui, p.ancora.id) : undefined;
+  switch (e?.tipo) {
+    case 'parede':
+      return p.tipo === 'ponto' ? 'Canto da parede' : 'Parede';
+    case 'via':
+      return e.beira === 'calcada' ? 'Meio-fio' : 'Borda da pista';
+    case 'abertura':
+    case 'simbolo':
+      return acharSimbolo(e.simbolo)?.nome ?? `Ponto fixo ${letra}`;
+    default:
+      return `Ponto fixo ${letra}`;
+  }
+}
+
+/** Lado em que a letra atrapalha menos. */
+function ladoLivre(croqui: Croqui, p: Ponto): { dx: number; dy: number } {
+  const amb = ambienteDe(croqui);
+  const outros = croqui.elementos.filter((e) => e.tipo !== 'imagem' && e.tipo !== 'via');
+  const lados = [-135, -45, 135, 45, -90, 90, 180, 0].map((g) => ({ dx: 5.5 * Math.cos((g * Math.PI) / 180), dy: 5.5 * Math.sin((g * Math.PI) / 180) }));
+  const folga = (l: { dx: number; dy: number }) => {
+    const q = { x: p.x + l.dx * amb.mm, y: p.y + l.dy * amb.mm };
+    return Math.min(9 * amb.mm, ...outros.map((e) => ateOElemento(croqui, e, q, amb)));
+  };
+  return lados.reduce((m, l) => (folga(l) > folga(m) + 0.3 * amb.mm ? l : m));
+}
+
+export function marcarPontoFixo(p: PontoEncaixado): void {
+  const croqui = croquiAtual();
+  const { amarrando } = ler();
+  const existente = p.ancora ? achar(croqui, p.ancora.id) : undefined;
+  let id = existente?.tipo === 'referencia' ? existente.id : null;
+  let novo = croqui;
+  if (!id) {
+    const letra = proximaLetra(croqui.elementos);
+    const r: Referencia = {
+      id: novoId(),
+      tipo: 'referencia',
+      letra,
+      descricao: nomeDoLugar(croqui, p, letra),
+      ...p.ponto,
+      ...(p.ancora ? { ancora: p.ancora } : {}),
+      marcadorMm: ladoLivre(croqui, p.ponto),
+      travado: false,
+    };
+    id = r.id;
+    novo = inserir(croqui, [r]);
+  }
+  if (!amarrando || amarrando.marcando === null || !achar(croqui, amarrando.id)) {
+    gravar(novo, { selecao: [id], ferramenta: 'selecionar', painel: 'editar', inicio: null, alvo: null, amarrando: null });
+    return;
+  }
+  const refs: Amarrando['refs'] = [...amarrando.refs];
+  refs[amarrando.marcando] = id;
+  // O mesmo ponto não serve para as duas distâncias.
+  if (refs[0] === refs[1]) refs[amarrando.marcando === 0 ? 1 : 0] = null;
+  gravar(novo, { selecao: [amarrando.id], ferramenta: 'selecionar', painel: 'amarrar', inicio: null, alvo: null });
+  mudarAmarracao({ refs, marcando: null });
+}
+
+// ---------------------------------------------------------------- amarração
+
+/** Pontos fixos usados por último: quem amarra vários vestígios costuma medir todos dos mesmos dois pontos. */
+let ultimosPontos: Amarrando['refs'] = [null, null];
+
+export function abrirAmarracao(id: string): void {
+  const croqui = croquiAtual();
+  const v = achar(croqui, id);
+  if (v?.tipo !== 'vestigio') return;
+  const am = v.amarracao;
+  const existe = (r: string | null) => (r && achar(croqui, r)?.tipo === 'referencia' ? r : null);
+  const todos = referenciasEmOrdem(croqui.elementos).map((r) => r.id);
+  const lembrados = ultimosPontos.map(existe) as Amarrando['refs'];
+  const refs: Amarrando['refs'] = lembrados[0] ? lembrados : [todos[0] ?? null, todos[1] ?? null];
+  const [m1, m2] = am?.medidas ?? [];
+  const lida = (m: MedidaDaAmarracao | undefined) => (m ? { valor: m.valor, casas: m.casas } : null);
+  mudar({
+    selecao: [id],
+    ferramenta: 'selecionar',
+    painel: 'amarrar',
+    varios: false,
+    amarrando: {
+      id,
+      tipo: am?.tipo ?? 'triangulacao',
+      refs: am ? [am.refs[0] ?? null, am.refs[1] ?? null] : refs,
+      medidas: [lida(m1), lida(m2)],
+      origem: m1?.tipo ?? 'aferida',
+      fonte: m1?.tipo === 'informada' ? m1.fonte : '',
+      ponto: am?.ponto ?? 'c',
+      marcando: null,
+    },
+  });
+}
+
+/** A amarração preenchida, ou null enquanto falta alguma coisa. */
+function amarracaoPronta(a: Amarrando, posicao: number | null): Amarracao | null {
+  const [m1, m2] = a.medidas;
+  const refs = (a.tipo === 'triangulacao' ? a.refs : a.refs.slice(0, 1)) as (string | null)[];
+  if (!m1 || !m2 || refs.some((r) => !r) || (refs.length === 2 && refs[0] === refs[1])) return null;
+  const medida = (m: { valor: number; casas: number }): MedidaDaAmarracao =>
+    a.origem === 'informada' ? { tipo: 'informada', ...m, fonte: a.fonte.trim() || FONTE_PENDENTE } : { tipo: 'aferida', ...m };
+  return { tipo: a.tipo, refs: refs as string[], medidas: [medida(m1), medida(m2)], posicao, ponto: a.ponto };
+}
+
+/** Muda o que está preenchido. Assim que estiver completo, vale; incompleto, o vestígio fica sem amarração. */
+export function mudarAmarracao(campos: Partial<Amarrando>): void {
+  const antes = ler().amarrando;
+  const croqui = croquiAtual();
+  const v = antes ? achar(croqui, antes.id) : undefined;
+  if (!antes || v?.tipo !== 'vestigio') return;
+  const amarrando = { ...antes, ...campos };
+  if (campos.refs) ultimosPontos = campos.refs;
+  // Com outros pontos fixos, o lugar escolhido antes não quer dizer nada.
+  const mesmoLado = antes.tipo === amarrando.tipo && antes.refs[0] === amarrando.refs[0] && antes.refs[1] === amarrando.refs[1];
+  const amarracao = amarracaoPronta(amarrando, mesmoLado ? (v.amarracao?.posicao ?? null) : null);
+  if (amarracao) ultimosPontos = amarrando.refs;
+  mudar({ amarrando });
+  if (JSON.stringify(amarracao) === JSON.stringify(v.amarracao ?? null)) return;
+  if (amarracao) amarrarCom(croqui, v.id, () => amarracao);
+  else gravar(trocar<Vestigio>(croqui, v.id, semAmarracao));
+}
+
+function amarrarCom(croqui: Croqui, id: string, amarracao: (v: Vestigio) => Amarracao | undefined): void {
+  const novo = acompanhar(
+    trocar<Vestigio>(croqui, id, (v) => {
+      const am = amarracao(v);
+      return am ? { ...v, amarracao: am } : v;
+    }),
+  );
+  gravar(presoPelaAmarracao(novo, achar(novo, id)!) ? afastarNumero(novo, id, ambienteDe(novo).mm) : novo);
+}
+
+export function desamarrar(): void {
+  const a = ler().amarrando;
+  if (!a) return;
+  const croqui = croquiAtual();
+  gravar(trocar<Vestigio>(croqui, a.id, semAmarracao), { painel: telaLarga() ? 'editar' : null, amarrando: null });
+}
+
+/** Lugares possíveis do vestígio que está sendo amarrado, enquanto houver o que escolher. */
+export function lugaresParaEscolher(e: EstadoDoEditor): { lugares: Ponto[]; escolhido: number | null; vestigio: Vestigio } | null {
+  const croqui = e.rascunho ?? e.croqui;
+  const v = e.painel === 'amarrar' && croqui && e.selecao.length === 1 ? achar(croqui, e.selecao[0]!) : undefined;
+  if (!croqui || v?.tipo !== 'vestigio' || !v.amarracao || !desenhoEmEscala(croqui)) return null;
+  const lugares = lugaresPossiveis(croqui.elementos, v.amarracao);
+  return Array.isArray(lugares) && lugares.length > 1 ? { lugares, escolhido: v.amarracao.posicao, vestigio: v } : null;
+}
+
+export function escolherLugar(posicao: number): void {
+  const { amarrando } = ler();
+  if (!amarrando) return;
+  amarrarCom(croquiAtual(), amarrando.id, (v) => v.amarracao && { ...v.amarracao, posicao });
+}
+
+// ---------------------------------------------------------------- numerar um objeto
+
+/** Um veículo, por exemplo, passa a ter número, entra na legenda e pode ser amarrado. */
+export function numerar(id: string): void {
+  const croqui = croquiAtual();
+  const e = achar(croqui, id);
+  if (e?.tipo !== 'simbolo') return;
+  const s = acharSimbolo(e.simbolo);
+  // O número fica ao lado, e não em cima do objeto.
+  const { mm } = ambienteDe(croqui);
+  const c = caixaDosPontos(cantosGirados({ x: 0, y: 0 }, e.largura, e.altura, e.giro));
+  const marcadorMm = { dx: c.largura / 2 / mm + MARCADOR_MM + 1.4, dy: 0 };
+  gravar(numerarNoCroqui(croqui, id, { descricao: s ? descricaoPadrao(s) : 'Objeto', medir: s?.medir ?? 'centro', marcadorMm }));
+}
+
+export const tirarNumero = (id: string): void => gravar(tirarNumeroNoCroqui(croquiAtual(), id));

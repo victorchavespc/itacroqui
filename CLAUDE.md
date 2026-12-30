@@ -44,12 +44,27 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
 - A cópia de uma parede ou medida vem **sem** a medida digitada: ninguém aferiu a cópia.
 - A medida digitada na parede é a **interna**, a que a trena mede. A espessura cresce para fora.
 - Formato: vírgula decimal e espaço antes da unidade (`4,20 m`), como pede a norma. O espaço não quebra de linha.
-- Foto em perspectiva não pode ser calibrada por dois pontos: fica sem escala.
-- Triangulação tem duas posições possíveis: mostrar as duas e deixar o Perito tocar na certa.
+- Foto em perspectiva não pode ser calibrada por dois pontos: fica sem escala, mesmo com medida digitada sobre ela.
+- Calibrar é digitar a primeira medida sobre a imagem: ela muda a imagem de tamanho. As medidas seguintes são conferidas
+  com ela. Parede traçada sobre imagem calibrada não precisa de medida própria. A medida da calibração pode ser
+  escondida na imagem.
+- Via: cada medida que define a forma (larguras, raio, ilha, anel) precisa ser digitada para haver escala. O comprimento
+  não: é só um recorte. Com alguma medida digitada, calçada ou acostamento sem medida não é desenhado.
+- Medidas de veículo são totais, de ponta a ponta: a largura conta retrovisores e guidão.
+- Triangulação tem duas posições possíveis, e coordenadas têm quatro: mostrar todas e deixar o Perito tocar na certa.
+- Vestígio amarrado vai sozinho para o lugar e não é arrastado. Isso só acontece com o desenho em escala; sem escala,
+  o marcador fica onde o Perito pôs e as distâncias saem só na tabela.
+- Distâncias impossíveis, ou lugar ainda não escolhido, tiram a barra de escala e as linhas da amarração.
+- As distâncias da amarração não dão escala ao croqui.
+- Pontos fixos levam letras (A, B...), grudam em cantos, meio-fio e símbolos, e saem na legenda.
+- A trena encosta nos cantos do veículo e nas pontas da marca comprida. As pontas têm o nome do lado da folha, nunca
+  "início" e "fim".
 
 **Vestígios**
 - Numeração automática, com opção de **travar** ou digitar os números, para bater com as plaquetas
   das fotografias e com a ficha de acompanhamento.
+- Um objeto, como um veículo, pode ser numerado: entra na legenda e na tabela e pode ser amarrado.
+- Tabela para o Word: nº, descrição e amarração, em Arial 10, com os pontos fixos embaixo.
 - Vestígio pequeno (estojo, projétil) usa tamanho mínimo no papel. Quando isso acontece em croqui com
   escala, o rodapé avisa que o símbolo está ampliado.
 
@@ -62,17 +77,21 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
   300 dpi: a imagem colada pode entrar em outro tamanho, e a tela avisa.
 - Título abaixo do desenho, `Croqui 01:` em negrito. Título e legenda podem ser desligados.
 - Sem brasão nem nome de instituição.
+- Sinalização, veículo e marca comprida entram alinhados com a pista em que são postos. É só o ponto de partida: o
+  Perito gira e arrasta.
 
 **Armazenamento**
 - IndexedDB com salvamento automático. O Safari pode apagar os dados de um site que fica sete dias de
   uso do navegador sem ser aberto: por isso o site pode ser instalado na Tela de Início desde a fase 1
   e lembra de fazer backup.
 - Arquivo `.croqui`: zip com `croqui.json` e a pasta `imagens/`. O campo `versao` permite migrar.
-  Croqui salvo numa fase precisa abrir nas seguintes.
+  Croqui salvo numa fase precisa abrir nas seguintes: `src/dominio/formato.ts` migra e `testes/exemplos` guarda um
+  croqui de cada versão. A fase 2 grava a versão 2.
 - Foto enviada vira uma cópia reduzida e sem metadados (GPS, aparelho, data).
 
 **Interface**
-- No máximo 8 ferramentas visíveis por vez, sempre com ícone e nome: 6 no celular, 8 no computador.
+- No máximo 8 ferramentas visíveis por vez, sempre com ícone e nome: 6 no celular, 8 no computador. Mudam com o tipo do
+  croqui: na via entra Ponto fixo no lugar de Parede; no veículo, Texto.
 - Com um objeto selecionado, a barra de ferramentas dá lugar às ações dele.
 - Uma linha de ajuda acima da barra diz sempre o próximo passo.
 
@@ -84,8 +103,8 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
 
 ## Fases
 
-1. Editor, local interno, vestígios, cotas, salvar, PNG. **(em andamento)**
-2. Vias, veículos, calibração de foto, amarração de vestígio, tabela para o Word.
+1. Editor, local interno, vestígios, cotas, salvar, PNG. **(pronta)**
+2. Vias, veículos, calibração de foto, amarração de vestígio, tabela para o Word. **(em teste pelo dono)**
 3. Corpo, trajetória de disparo (mostrar as telas antes de programar), área externa, PDF, offline.
 
 Fora do escopo: 3D, IA, contas de usuário, colaboração em tempo real, geração do laudo.
@@ -103,6 +122,7 @@ site com um roteiro curto de teste e **parar** para o dono testar.
 - `src/editor`: palco, ferramentas, gestos e painéis.
 - `src/comum`: campos, ícones, avisos, endereço das telas e tamanho da tela.
 - `src/telas`: início, novo croqui, exportar.
+- `testes/exemplos`: croquis salvos em fases anteriores, sem dado de caso real.
 - `testes/e2e`: croquis montados no navegador. Um ponto do desenho é achado na tela por `data-origem`, em `.mesa`.
 - `biblioteca`: símbolos e cômodos prontos, embutidos no site na publicação (nenhum símbolo é buscado
   depois, então nenhum falta na imagem por causa da internet). Como incluir: `biblioteca/LEIA-ME.md`.

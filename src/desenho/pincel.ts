@@ -64,12 +64,14 @@ export class Pincel {
     this.ctx.fill(regra);
   }
 
-  contornar(espessuraMm: number, cor: string = TINTA, tracejadoMm: readonly number[] = []): void {
+  contornar(espessuraMm: number, cor: string = TINTA, tracejadoMm: readonly number[] = [], ponta: CanvasLineCap = 'round'): void {
     const { ctx } = this;
+    ctx.lineCap = ponta;
     ctx.strokeStyle = this.cor(cor);
     ctx.lineWidth = espessuraMm * POR_MM;
     ctx.setLineDash(tracejadoMm.map((v) => v * POR_MM));
     ctx.stroke();
+    ctx.lineCap = 'round';
     if (tracejadoMm.length > 0) ctx.setLineDash([]);
   }
 
