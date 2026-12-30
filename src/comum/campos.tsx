@@ -4,6 +4,12 @@ import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } f
 import { escreverCurto, escreverNumero, lerGraus, lerMedida, type MedidaLida } from '../dominio/numeros.ts';
 import { MAIOR_TITULO } from '../dominio/tipos.ts';
 
+/**
+ * O corretor do teclado trocaria "arvore" por outra palavra, e nome, número e placa por algo que ninguém digitou. No
+ * iPhone, o balão dele ainda engole o toque seguinte. Fica ligado só nos textos corridos (CampoTexto).
+ */
+export const SEM_CORRETOR = { autoComplete: 'off', autoCorrect: 'off', spellCheck: false } as const;
+
 interface PropsDoCampo {
   rotulo: string;
   /** Texto que representa o valor gravado. */
@@ -63,7 +69,7 @@ export function Campo({ rotulo, gravado, aoConfirmar, unidade, teclado = 'text',
           type="text"
           inputMode={teclado}
           enterKeyHint="done"
-          autoComplete="off"
+          {...SEM_CORRETOR}
           placeholder={exemplo}
           maxLength={maximo}
           value={texto}
@@ -334,7 +340,7 @@ export function CampoDeMedidaNova({ rotulo, texto, aoMudar, exemplo, erro }: { r
           type="text"
           inputMode="decimal"
           enterKeyHint="done"
-          autoComplete="off"
+          {...SEM_CORRETOR}
           placeholder={exemplo}
           value={texto}
           onChange={(e) => aoMudar(e.target.value)}

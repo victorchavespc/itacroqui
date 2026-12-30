@@ -1,6 +1,7 @@
 // Usa o site como uma pessoa usaria, tocando na tela de um iPhone simulado pela Apple. Nada de caso real aqui.
 //   node testes/iphone/simulador.ts "iPhone 17" 26.5     (num Mac com Xcode e AXe; no GitHub, é o fluxo "iPhone simulado")
 //   node testes/iphone/simulador.ts ensaio               (o mesmo roteiro no Chromium, em qualquer computador)
+//   node testes/iphone/simulador.ts ensaio '' 3D         (só os passos com 3D no nome)
 // Antes, montar o site com: npx vite build
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as esperar } from 'node:timers/promises';
@@ -8,7 +9,7 @@ import type { Croqui, Elemento } from '../../src/dominio/tipos.ts';
 import { ensaio, iphone, type Lugar } from './aparelho.ts';
 import { arquivoRecebido, cortarInternet, erros, naPagina, paginaAberta, servidor, SIMPLES, SITE } from './pagina.ts';
 
-const [modelo = 'ensaio', sistema = ''] = process.argv.slice(2);
+const [modelo = 'ensaio', sistema = '', so = ''] = process.argv.slice(2);
 const PASTA = 'capturas-iphone';
 mkdirSync(PASTA, { recursive: true });
 
@@ -232,20 +233,32 @@ async function captura(nome: string): Promise<void> {
 
 const resultados: { nome: string; erro?: string }[] = [];
 async function passo(nome: string, f: () => Promise<string | void>): Promise<void> {
-  const quando = Date.now();
-  let erro: string | undefined;
-  let nota = '';
-  erros.length = 0;
-  try {
-    nota = (await f()) ?? '';
-    await naPagina(() => 0);
-    if (erros.length > 0) erro = `erro na página: ${erros.join(' | ').slice(0, 600)}`;
-  } catch (e) {
-    erro = `${e instanceof Error ? e.message : String(e)}${erros.length > 0 ? ` | na página: ${erros.join(' | ')}` : ''}`.slice(0, 900);
+  // O primeiro passo descobre onde a página começa na tela: sempre roda.
+  if (resultados.length > 0 && !nome.includes(so)) return;
+  // Se a ferramenta largou um gesto no meio, o passo recomeça uma vez: um toque pela metade não diz nada sobre o site.
+  for (let vez = 1; ; vez++) {
+    const quando = Date.now();
+    const antes = aparelho.tropecos();
+    let erro: string | undefined;
+    let nota = '';
+    erros.length = 0;
+    try {
+      nota = (await f()) ?? '';
+      await naPagina(() => 0);
+      if (erros.length > 0) erro = `erro na página: ${erros.join(' | ').slice(0, 600)}`;
+    } catch (e) {
+      erro = `${e instanceof Error ? e.message : String(e)}${erros.length > 0 ? ` | na página: ${erros.join(' | ')}` : ''}`.slice(0, 900);
+    }
+    const largou = aparelho.tropecos() - antes;
+    const deNovo = !!erro && largou > 0 && vez === 1;
+    if (!deNovo) resultados.push({ nome, ...(erro ? { erro } : {}) });
+    const como = deNovo ? 'DE NOVO' : erro ? 'FALHOU ' : 'certo  ';
+    console.log(`${como} ${nome} (${Math.round((Date.now() - quando) / 1000)}s${largou ? `, a ferramenta largou ${largou} gestos` : ''})${nota ? `: ${nota}` : ''}${erro ? `\n       ${erro}` : ''}`);
+    if (erro) await captura(`falha-${resultados.length + (deNovo ? 1 : 0)}`);
+    if (!deNovo) return;
+    // Dá tempo de um toque atrasado cair antes de recomeçar.
+    await esperar(5000);
   }
-  resultados.push({ nome, ...(erro ? { erro } : {}) });
-  console.log(`${erro ? 'FALHOU' : 'certo '} ${nome} (${Math.round((Date.now() - quando) / 1000)}s)${nota ? `: ${nota}` : ''}${erro ? `\n       ${erro}` : ''}`);
-  if (erro) await captura(`falha-${resultados.length}`);
 }
 
 // ---------------------------------------------------------------- roteiro
@@ -333,6 +346,7 @@ try {
 
   await passo('aproximar com dois dedos', async () => {
     const escala = () => naPagina(() => Number(document.querySelector('.mesa')!.getAttribute('data-origem')!.split(' ')[2]));
+    await criarCruzamento();
     const antes = await escala();
     await aparelho.pinca(await lugar(0, 0), 40, 2);
     await esperar(500);
@@ -344,6 +358,9 @@ try {
   });
 
   await passo('exportar: três estilos, transparente, alta definição e PDF', async () => {
+    await criarCruzamento();
+    await porSimbolo('Carro');
+    await tocar('botao', 'Pronto');
     await tocar('botao', 'Exportar');
     await captura('exportar');
     await semVaos();
@@ -367,11 +384,15 @@ try {
   });
 
   await passo('copiar a imagem', async () => {
+    await criarCruzamento();
+    await tocar('botao', 'Exportar');
     await tocar('botao', 'Copiar imagem');
     await ate('o aviso de imagem copiada', () => naPagina(() => /Imagem copiada/.test(document.body.innerText)));
   });
 
   await passo('arquivo .croqui', async () => {
+    await criarCruzamento();
+    await tocar('botao', 'Exportar');
     const f = await receber('Salvar arquivo .croqui');
     conferir(f.nome.endsWith('.croqui') && f.bytes.subarray(0, 2).toString() === 'PK', `veio ${f.nome}`);
     return `${f.nome}, ${f.como}`;
@@ -385,6 +406,18 @@ try {
     await tocar('botao', 'Árvore');
     await tocar('botao', 'Pronto');
     await ate('a árvore no desenho', async () => (await elementos('simbolo')).length === 1);
+  });
+
+  await passo('escrever a descrição do vestígio', async () => {
+    await criarCruzamento();
+    await tocar('botao', 'Vestígio');
+    await tocar('botao', 'Estojo');
+    await tocar('botao', 'Editar');
+    await digitar('Descrição na legenda', 'Estojo na pista');
+    await captura('descricao');
+    await tocar('botao', 'Pronto');
+    const e = await ate('a descrição guardada', async () => (await guardado()).elementos.find((x) => 'descricao' in x && /pista/i.test(String(x.descricao))));
+    return `ficou “${'descricao' in e ? e.descricao : ''}”`;
   });
 
   await passo('vista em 3D: aparece, gira com o dedo e fotografa em todos os tamanhos', async () => {
@@ -494,33 +527,29 @@ try {
     await aparelho.aparencia('light');
   });
 
-  // Por último: aqui ninguém segura o arquivo, para ver o que o próprio iPhone mostra.
-  await passo('o que o iPhone mostra ao salvar', async () => {
+  // Aqui ninguém segura o arquivo, para ver o que o próprio iPhone mostra.
+  let exportar = '';
+  await passo('preparar o croqui para salvar de verdade', async () => {
     await criarCruzamento();
-    await naPagina(() => sessionStorage.setItem('entrega-de-verdade', 'sim'));
-    await abrir(await naPagina(() => location.hash));
-    await folhaAberta();
-    const exportar = await naPagina(() => `${location.hash}/exportar`);
+    exportar = await naPagina(() => `${location.hash}/exportar`);
     await tocar('botao', 'Exportar');
     await semVaos();
-    const mostrar = async (nome: string) => {
-      await esperar(5000);
-      await captura(nome);
-      writeFileSync(`${PASTA}/${nome}.txt`, await aparelho.escrito().catch((e: unknown) => String(e)));
-    };
-    await tocar('botao', 'Salvar PNG');
-    await mostrar('ao-salvar');
-    await aparelho.tocarNoAparelho('Download').catch((e: unknown) => console.log(`  ${String(e).slice(0, 300)}`));
-    await mostrar('depois-de-salvar');
-    await abrir(exportar);
-    await tocar('botao', 'Salvar PDF');
-    await mostrar('ao-salvar-pdf');
-    await abrir(exportar);
-    if (modelo !== 'ensaio') {
-      await tocar('botao', 'Compartilhar');
-      await mostrar('ao-compartilhar');
-    }
   });
+  for (const [botao, nome] of [['Salvar PNG', 'png'], ['Salvar PDF', 'pdf'], ['Compartilhar', 'compartilhar']] as const) {
+    if (botao === 'Compartilhar' && modelo === 'ensaio') continue;
+    await passo(`o que o iPhone mostra em “${botao}”`, async () => {
+      const antiga = paginaAberta();
+      await aparelho.fecharNavegador().catch(() => {});
+      await aparelho.abrir(`${SITE}?vez=${++vezes}&de-verdade${exportar}`);
+      await ate('a página nova', async () => paginaAberta() !== antiga, 90_000);
+      await tocar('botao', botao);
+      await esperar(5000);
+      await captura(`ao-tocar-${nome}`);
+      const escrito = await aparelho.escrito().catch((e: unknown) => String(e));
+      writeFileSync(`${PASTA}/ao-tocar-${nome}.txt`, escrito);
+      return [...new Set(escrito.match(/Do you want to download[^"]*|Save to Files|Save Image|AirDrop|Download|Copy/g) ?? [])].join(', ');
+    });
+  }
 } finally {
   await aparelho.fechar().catch(() => {});
   servidor.close();

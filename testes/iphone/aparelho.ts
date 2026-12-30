@@ -19,10 +19,12 @@ export interface Aparelho {
   digitar: (texto: string) => Promise<void>;
   captura: (arquivo: string) => Promise<void>;
   aparencia: (qual: 'light' | 'dark') => Promise<void>;
-  /** Toca num botão do próprio aparelho, fora da página. */
-  tocarNoAparelho: (rotulo: string) => Promise<void>;
   /** Tudo o que está escrito na tela, inclusive nos menus do aparelho. */
   escrito: () => Promise<string>;
+  /** Fecha o navegador: a página some com tudo o que estiver aberto por cima dela. */
+  fecharNavegador: () => Promise<void>;
+  /** Gestos que a ferramenta largou no meio, até agora. */
+  tropecos: () => number;
   fechar: () => Promise<void>;
 }
 
@@ -42,6 +44,7 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
   const { udid } = achado;
   const axe = (...a: string[]) => rodar('axe', [...a, '--udid', udid]);
   /** Repete só quando o AXe garante que nada chegou à tela. Na dúvida segue: quem diz se o toque valeu é a página. */
+  let tropecos = 0;
   const dedo = async (...a: string[]): Promise<void> => {
     for (let vez = 1; ; vez++) {
       // Uma vez sim, outra não, pede o motivo detalhado da recusa.
@@ -56,7 +59,10 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
         // o próprio roteiro: a página registra cada toque.
         const trava = /delete (\/\S+\.quarantine\.json)/.exec(motivo)?.[1];
         if (trava) await rm(trava, { force: true });
-        else if (/Some input may have been sent|inputFailed/.test(motivo)) return;
+        else if (/Some input may have been sent|"cleanup":"(uncertain|release)|"enqueuedEventCount":[1-9]/.test(motivo)) {
+          tropecos++;
+          return;
+        }
         if (vez === 14 || (!trava && !detalhado && !/No input was sent|busy/i.test(motivo))) throw new Error(`AXe ${a[0]} (${vez} vezes): ${motivo.slice(0, 300)}`, { cause: e });
         await esperar(1500);
       }
@@ -84,8 +90,9 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
     digitar: (texto) => dedo('type', texto),
     captura: async (arquivo) => void (await simctl('io', udid, 'screenshot', arquivo)),
     aparencia: async (qual) => void (await simctl('ui', udid, 'appearance', qual)),
-    tocarNoAparelho: (rotulo) => dedo('tap', '--label', rotulo),
     escrito: () => axe('describe-ui'),
+    fecharNavegador: async () => void (await simctl('terminate', udid, 'com.apple.mobilesafari')),
+    tropecos: () => tropecos,
     fechar: async () => void (await simctl('shutdown', udid)),
   };
 }
@@ -112,8 +119,9 @@ export async function ensaio(): Promise<Aparelho> {
     digitar: (texto) => p.keyboard.type(texto),
     captura: async (path) => void (await p.screenshot({ path })),
     aparencia: (colorScheme) => p.emulateMedia({ colorScheme }),
-    tocarNoAparelho: async () => {},
     escrito: () => p.locator('body').innerText(),
+    fecharNavegador: async () => void (await p.goto('about:blank')),
+    tropecos: () => 0,
     fechar: () => b.close(),
   };
 }

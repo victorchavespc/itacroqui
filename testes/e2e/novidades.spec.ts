@@ -113,6 +113,8 @@ test('início: busca entre os croquis e backup de todos', async ({ page }) => {
   }
   const cartoes = page.getByRole('button', { name: /^Opções de/ });
   await expect(cartoes).toHaveCount(5);
+  // O corretor do iPhone trocaria a palavra buscada.
+  await expect(page.getByLabel('Buscar croqui')).toHaveAttribute('autocorrect', 'off');
   await page.getByLabel('Buscar croqui').fill('colisao');
   await expect(cartoes).toHaveCount(1);
   await page.getByLabel('Buscar croqui').fill('nada disso');

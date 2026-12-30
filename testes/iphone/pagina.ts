@@ -66,7 +66,7 @@ function naChegada(): void {
   addEventListener('click', (e) => anotar('click', e.clientX, e.clientY, e), { capture: true, passive: true });
 
   // Fica com os arquivos que o site entrega, em vez de abrir o menu do aparelho.
-  if (!sessionStorage.getItem('entrega-de-verdade')) {
+  if (!location.search.includes('de-verdade')) {
     const blobs = new Map<string, Blob>();
     const criar = URL.createObjectURL.bind(URL);
     URL.createObjectURL = (b: Blob) => {
