@@ -1,7 +1,7 @@
 // Etiqueta de objeto (V1, V2…): identifica o veículo no desenho e na legenda, sem misturar com o número dos vestígios.
 import { cantosDoObjeto } from './caixas.ts';
-import { caixaDosPontos } from './geometria.ts';
-import { type Ambiente, ETIQUETA_MM, type InfoDoSimbolo, larguraDaEtiqueta } from './papel.ts';
+import { caixaDosPontos, girar } from './geometria.ts';
+import { type Ambiente, ETIQUETA_MM, type InfoDoSimbolo, larguraDaEtiqueta, tamanhoDesenhado } from './papel.ts';
 import { type CorDeObjeto, type Croqui, doTipo, type Elemento, type Etiqueta, type SimboloNoCroqui, visivel } from './tipos.ts';
 
 /** Concorda com "cor", e por isso serve a qualquer objeto. */
@@ -54,6 +54,31 @@ export const comEtiqueta = (croqui: Croqui, e: SimboloNoCroqui, letra: string, a
   ...e,
   etiqueta: novaEtiqueta(e, proximaEtiqueta(croqui.elementos, letra), amb),
 });
+
+/**
+ * A folha mudou de tamanho: a etiqueta que está fora do objeto continua à mesma distância da borda dele. `de` e `para`
+ * são os metros que cabem em um milímetro de papel, antes e depois.
+ */
+export function acompanharFolha(croqui: Croqui, de: number, para: number, amb: Omit<Ambiente, 'mm'>): Croqui {
+  if (Math.abs(de - para) < 1e-12) return croqui;
+  return {
+    ...croqui,
+    elementos: croqui.elementos.map((e) => {
+      if (e.tipo !== 'simbolo' || !e.etiqueta) return e;
+      const { dx, dy } = e.etiqueta;
+      const longe = Math.hypot(dx, dy);
+      const u = girar({ x: dx, y: dy }, -e.giro);
+      /** Do centro até a borda do objeto, na direção da etiqueta, em milímetros de papel. */
+      const borda = (mm: number) => {
+        const { largura, altura } = tamanhoDesenhado(e, { ...amb, mm });
+        return Math.min(largura / 2 / Math.abs(u.x), altura / 2 / Math.abs(u.y)) * (longe / mm);
+      };
+      if (longe === 0 || longe < borda(de)) return e;
+      const f = (longe - borda(de) + borda(para)) / longe;
+      return { ...e, etiqueta: { ...e.etiqueta, dx: dx * f, dy: dy * f } };
+    }),
+  };
+}
 
 const emOrdem = new Intl.Collator('pt-BR', { numeric: true });
 

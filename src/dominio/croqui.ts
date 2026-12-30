@@ -3,7 +3,7 @@ import { acompanhar, presoPelaAmarracao } from './acompanhar.ts';
 import { eixoDaReferencia, proximaLetra } from './amarracao.ts';
 import { calibrar, fotoDaCota } from './calibracao.ts';
 import { caixaDoConteudo, caixaDoElemento } from './caixas.ts';
-import { ajustarFolha, crescerFolha } from './escala.ts';
+import { ajustarFolha, crescerFolha, metrosPorMm } from './escala.ts';
 import {
   caixaDosPontos,
   cantosDaCaixa,
@@ -22,7 +22,7 @@ import {
   vezes,
 } from './geometria.ts';
 import { medidaNoDesenho } from './medidas.ts';
-import { proximaEtiqueta } from './etiquetas.ts';
+import { acompanharFolha, proximaEtiqueta } from './etiquetas.ts';
 import { type Ambiente, grausLegiveis } from './papel.ts';
 import {
   acompanharAberturas,
@@ -88,20 +88,22 @@ export function criarCroqui(tipo: TipoDeCroqui, titulo: string): Croqui {
 }
 
 type AmbienteSemEscala = Omit<Ambiente, 'mm'>;
-const medidor = (croqui: Croqui, amb: AmbienteSemEscala) => (mm: number) => caixaDoConteudo(croqui, { ...amb, mm });
+const naEscala = (croqui: Croqui, mm: number, amb: AmbienteSemEscala): Croqui => acompanharFolha(croqui, metrosPorMm(croqui.folha), mm, amb);
+const medidor = (croqui: Croqui, amb: AmbienteSemEscala) => (mm: number) => caixaDoConteudo(naEscala(croqui, mm, amb), { ...amb, mm });
+const comFolha = (croqui: Croqui, folha: Croqui['folha'], amb: AmbienteSemEscala): Croqui => ({ ...naEscala(croqui, metrosPorMm(folha), amb), folha });
 
 /** Depois de cada mudança: cotas e vestígios amarrados acompanham, vestígios se renumeram e a folha cresce se for preciso. */
 export function arrumar(croqui: Croqui, amb: AmbienteSemEscala): Croqui {
   const c = renumerar(acompanhar(croqui));
   const folha = crescerFolha(c.folha, medidor(c, amb));
-  return { ...c, folha, alteradoEm: new Date().toISOString() };
+  return { ...comFolha(c, folha, amb), alteradoEm: new Date().toISOString() };
 }
 
 /** Deixa a folha justa ao desenho. Usada ao criar e ao exportar. */
 export function ajustarAoDesenho(croqui: Croqui, amb: AmbienteSemEscala): Croqui {
   const folha = ajustarFolha(croqui.folha, medidor(croqui, amb));
   const igual = (['x', 'y', 'largura', 'altura'] as const).every((k) => Math.abs(folha[k] - croqui.folha[k]) < 1e-6);
-  return igual ? croqui : { ...croqui, folha };
+  return igual ? croqui : comFolha(croqui, folha, amb);
 }
 
 export const achar = (croqui: Croqui, id: string): Elemento | undefined => croqui.elementos.find((e) => e.id === id);

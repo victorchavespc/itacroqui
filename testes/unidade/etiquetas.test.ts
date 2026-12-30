@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { duplicar, numerar } from '../../src/dominio/croqui.ts';
+import { ajustarAoDesenho, arrumar, duplicar, numerar } from '../../src/dominio/croqui.ts';
 import { descreverObjeto, etiquetados, novaEtiqueta, proximaEtiqueta } from '../../src/dominio/etiquetas.ts';
+import { metrosPorMm } from '../../src/dominio/escala.ts';
 import type { SimboloNoCroqui, Vestigio } from '../../src/dominio/tipos.ts';
 import { ambiente, croquiCom } from './apoio.ts';
 
@@ -48,5 +49,30 @@ describe('etiquetas', () => {
     const n = numerar(c, 'a', { descricao: 'x', medir: 'centro', marcadorMm: { dx: 0, dy: 0 } }).elementos[0] as Vestigio;
     expect(n.tipo).toBe('vestigio');
     expect(n).not.toHaveProperty('etiqueta');
+  });
+  it('quando a folha cresce ou encolhe, continua à mesma distância do veículo', () => {
+    const c = croquiCom([]);
+    const mm = metrosPorMm(c.folha);
+    const moto = objeto('m', undefined, { x: 3, y: 2, giro: 30, largura: 0.8, altura: 2.1 });
+    const com = { ...moto, etiqueta: novaEtiqueta(moto, 'V1', ambiente(mm)) };
+    /** Do centro da etiqueta até a moto, em milímetros de papel, na horizontal. */
+    const folga = (x: ReturnType<typeof arrumar>) => {
+      const e = x.elementos.find((o) => o.id === 'm') as SimboloNoCroqui;
+      return e.etiqueta!.dx - 0.4 / Math.cos(Math.PI / 6) / metrosPorMm(x.folha);
+    };
+    const antes = folga({ ...c, elementos: [com] });
+    const longe = objeto('longe', undefined, { x: 45, y: 20 });
+    const grande = arrumar({ ...c, elementos: [com, longe] }, ambiente());
+    expect(metrosPorMm(grande.folha)).toBeGreaterThan(5 * mm);
+    expect(folga(grande)).toBeCloseTo(antes, 6);
+    const justa = ajustarAoDesenho({ ...grande, elementos: grande.elementos.slice(0, 1) }, ambiente());
+    expect(metrosPorMm(justa.folha)).toBeLessThan(metrosPorMm(grande.folha));
+    expect(folga(justa)).toBeCloseTo(antes, 6);
+  });
+  it('a etiqueta no meio, ou por cima do objeto, não sai do lugar', () => {
+    const c = croquiCom([objeto('a', 'V1'), objeto('b', 'V2', { etiqueta: { texto: 'V2', descricao: '', dx: 3, dy: 4 } }), objeto('longe', undefined, { x: 45, y: 20 })]);
+    const g = arrumar(c, ambiente());
+    expect((g.elementos[0] as SimboloNoCroqui).etiqueta).toMatchObject({ dx: 0, dy: 0 });
+    expect((g.elementos[1] as SimboloNoCroqui).etiqueta).toMatchObject({ dx: 3, dy: 4 });
   });
 });
