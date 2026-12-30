@@ -4,9 +4,10 @@ import { readFile } from 'node:fs/promises';
 import { createServer, type ServerResponse } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 
-export const SITE = 'http://localhost:4173/itacroqui/';
+export const PORTA = Number(process.env.PORTA ?? 4173);
+export const SITE = `http://localhost:${PORTA}/itacroqui/`;
 /** Página sem nada do itacroqui: serve de comparação e para saber onde a página começa na tela. */
-export const SIMPLES = 'http://localhost:4173/piloto/simples';
+export const SIMPLES = `http://localhost:${PORTA}/piloto/simples`;
 
 export interface Toque {
   tipo: string;

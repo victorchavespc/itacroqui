@@ -1,5 +1,5 @@
 import { type Page } from '@playwright/test';
-import { abrirDeMais, arrastar, baixar, botao, criarVia, editar, elementos, expect, lerPng, quando, terminar, test, tocar } from './apoio.ts';
+import { abrirDeMais, arrastar, baixar, botao, criarVia, editar, elementos, expect, lerPng, noCelular, quando, terminar, test, tocar } from './apoio.ts';
 
 /** Abre a exportação e confere que não há o aviso de croqui sem escala. */
 async function exportarEmEscala(page: Page): Promise<void> {
@@ -118,4 +118,21 @@ test('ir a um campo do fim do painel rola só o painel, e o desenho fica no luga
   await page.locator('.conteudo input, .conteudo button').last().evaluate((e) => e.scrollIntoView({ block: 'center' }));
   expect(await page.locator('.conteudo').evaluateAll((es) => Math.max(...es.map((e) => e.scrollTop)))).toBeGreaterThan(0);
   expect(await topo()).toBe(antes);
+
+  // O teclado do celular encolhe a tela, e o campo em uso continua à vista.
+  const escondidos = () =>
+    page.evaluate(() => {
+      const [e, c] = [document.activeElement!, document.activeElement!.closest('.conteudo')!].map((x) => x.getBoundingClientRect()) as [DOMRect, DOMRect];
+      return Math.max(0, c.top - e.top, e.bottom - c.bottom);
+    });
+  const tela = page.viewportSize()!;
+  const campos = page.locator('.conteudo').locator('input:not([type=radio], [type=checkbox])');
+  for (let i = 0; i < (await campos.count()); i++) {
+    await campos.nth(i).evaluate((e: HTMLElement) => e.focus({ preventScroll: true }));
+    await expect.poll(escondidos).toBeLessThan(1);
+    if (!noCelular(page)) continue;
+    await page.setViewportSize({ ...tela, height: tela.height - 280 });
+    await expect.poll(escondidos).toBeLessThan(1);
+    await page.setViewportSize(tela);
+  }
 });

@@ -23,8 +23,12 @@ export interface Aparelho {
   escrito: () => Promise<string>;
   /** Fecha o navegador: a página some com tudo o que estiver aberto por cima dela. */
   fecharNavegador: () => Promise<void>;
+  /** Passa para o próximo campo, como a tecla Tab de um teclado. */
+  proximoCampo: () => Promise<void>;
   /** Gestos que a ferramenta largou no meio, até agora. */
   tropecos: () => number;
+  /** Se a ferramenta de toque quebrou, desliga e liga o aparelho. Os croquis continuam nele. Diz se precisou. */
+  consertar: () => Promise<boolean>;
   fechar: () => Promise<void>;
 }
 
@@ -45,6 +49,7 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
   const axe = (...a: string[]) => rodar('axe', [...a, '--udid', udid]);
   /** Repete só quando o AXe garante que nada chegou à tela. Na dúvida segue: quem diz se o toque valeu é a página. */
   let [tropecos, gestos, recusas] = [0, 0, 0];
+  let quebrou = false;
   const dedo = async (...a: string[]): Promise<void> => {
     gestos++;
     for (let vez = 1; ; vez++) {
@@ -64,14 +69,34 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
           tropecos++;
           return;
         }
+        if (/could not establish simulator input|Command failed: axe/i.test(motivo)) {
+          quebrou = true;
+          tropecos++;
+          throw new Error(`a ferramenta de toque quebrou: ${motivo.slice(0, 300)}`, { cause: e });
+        }
         recusas++;
         if (vez === 30 || (!trava && !detalhado && !/No input was sent|busy/i.test(motivo))) throw new Error(`AXe ${a[0]} (${vez} vezes): ${motivo.slice(0, 300)}`, { cause: e });
         await esperar(1500);
       }
     }
   };
-  await simctl('boot', udid).catch(() => '');
-  await simctl('bootstatus', udid, '-b');
+  const ligar = async () => {
+    await simctl('boot', udid).catch(() => '');
+    await simctl('bootstatus', udid, '-b');
+  };
+  await ligar();
+  // Português do Brasil, para o corretor e os menus serem os de quem usa, e o teclado na tela, que é o que tapa a página.
+  for (const a of [
+    ['-g', 'AppleLanguages', '-array', 'pt-BR'],
+    ['-g', 'AppleLocale', '-string', 'pt_BR'],
+    ['-g', 'AppleKeyboards', '-array', 'pt_BR@sw=QWERTY;hw=Automatic', 'emoji@sw=Emoji'],
+    ['com.apple.Preferences', 'AutomaticMinimizationEnabled', '-bool', 'false'],
+    ['com.apple.keyboard.preferences', 'DidShowContinuousPathIntroduction', '-bool', 'true'],
+  ])
+    await simctl('spawn', udid, 'defaults', 'write', ...a).catch((e: unknown) => console.log(`  ajuste ${a[1]} recusado: ${String(e).slice(0, 200)}`));
+  await rodar('defaults', ['write', 'com.apple.iphonesimulator', 'ConnectHardwareKeyboard', '-bool', 'false']).catch(() => '');
+  await simctl('shutdown', udid);
+  await ligar();
   await rodar('open', ['-a', 'Simulator']).catch((e: unknown) => console.log(`  a janela do simulador não abriu: ${String(e).slice(0, 200)}`));
   return {
     nome: `${modelo}, iOS ${achado.versao}`,
@@ -94,7 +119,18 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
     aparencia: async (qual) => void (await simctl('ui', udid, 'appearance', qual)),
     escrito: () => axe('describe-ui'),
     fecharNavegador: async () => void (await simctl('terminate', udid, 'com.apple.mobilesafari')),
+    proximoCampo: () => dedo('key', '43'),
     tropecos: () => tropecos,
+    consertar: async () => {
+      if (!quebrou) return false;
+      console.log('  a ferramenta de toque quebrou: desligando e ligando o aparelho');
+      await rodar('pkill', ['-x', 'axe']).catch(() => '');
+      await simctl('shutdown', udid).catch(() => '');
+      await ligar();
+      await esperar(20_000);
+      quebrou = false;
+      return true;
+    },
     fechar: async () => {
       console.log(`AXe: ${gestos} gestos, ${recusas} recusas, ${tropecos} largados no meio`);
       await simctl('shutdown', udid);
@@ -126,7 +162,9 @@ export async function ensaio(): Promise<Aparelho> {
     aparencia: (colorScheme) => p.emulateMedia({ colorScheme }),
     escrito: () => p.locator('body').innerText(),
     fecharNavegador: async () => void (await p.goto('about:blank')),
+    proximoCampo: () => p.keyboard.press('Tab'),
     tropecos: () => 0,
+    consertar: async () => false,
     fechar: () => b.close(),
   };
 }

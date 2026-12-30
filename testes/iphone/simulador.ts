@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as esperar } from 'node:timers/promises';
 import type { Croqui, Elemento } from '../../src/dominio/tipos.ts';
 import { ensaio, iphone, type Lugar } from './aparelho.ts';
-import { arquivoRecebido, cortarInternet, erros, naPagina, paginaAberta, servidor, SIMPLES, SITE } from './pagina.ts';
+import { arquivoRecebido, cortarInternet, erros, naPagina, paginaAberta, PORTA, servidor, SIMPLES, SITE } from './pagina.ts';
 
 const [modelo = 'ensaio', sistema = '', so = ''] = process.argv.slice(2);
 const PASTA = 'capturas-iphone';
@@ -237,11 +237,21 @@ async function captura(nome: string): Promise<void> {
   await aparelho.captura(`${PASTA}/${String(++numero).padStart(2, '0')}-${nome}.png`).catch((e: unknown) => console.log(`  sem captura ${nome}: ${String(e).slice(0, 160)}`));
 }
 
+/** Se a ferramenta quebrou no passo anterior, religa o aparelho e reabre o site, para um tropeço não derrubar o resto. */
+async function consertar(): Promise<void> {
+  const antiga = paginaAberta();
+  if (!(await aparelho.consertar())) return;
+  await aparelho.abrir(`${SITE}?vez=${++vezes}`);
+  await ate('o site de volta', async () => paginaAberta() !== antiga, 180_000);
+}
+
 /** Área que o dedo não rola tem de ficar parada: se rolar, o desenho sai da tela e não volta. */
 async function nadaEmpurrado(): Promise<void> {
-  const empurrado = await naPagina(() =>
-    [...document.querySelectorAll('*')].filter((e) => e.scrollTop > 0 && !(e instanceof HTMLTextAreaElement) && !/auto|scroll/.test(getComputedStyle(e).overflowY)).map((e) => `${e.tagName}.${e.className} ${e.scrollTop}`),
-  );
+  const empurrado = await naPagina(() => {
+    const presas = [...document.querySelectorAll('body, body *')].filter((e) => e.scrollTop > 0 && !(e instanceof HTMLTextAreaElement) && !/auto|scroll/.test(getComputedStyle(e).overflowY));
+    const topo = (document.querySelector('#raiz')?.getBoundingClientRect().top ?? 0) - window.visualViewport!.offsetTop;
+    return [...presas.map((e) => `${e.tagName}.${e.className} ${e.scrollTop}`), ...(Math.abs(topo) > 3 ? [`o topo do site, ${topo}`] : [])];
+  });
   conferir(empurrado.length === 0, `saiu do lugar: ${empurrado.join(', ')}`);
 }
 
@@ -257,6 +267,7 @@ async function passo(nome: string, f: () => Promise<string | void>): Promise<voi
     let nota = '';
     erros.length = 0;
     try {
+      await consertar();
       nota = (await f()) ?? '';
       await nadaEmpurrado();
       if (erros.length > 0) erro = `erro na página: ${erros.join(' | ').slice(0, 600)}`;
@@ -292,7 +303,7 @@ async function porSimbolo(nome: string): Promise<void> {
   await tocar('botao', nome);
 }
 
-servidor.listen(4173);
+servidor.listen(PORTA);
 const aparelho = modelo === 'ensaio' ? await ensaio() : await iphone(modelo, sistema);
 console.log(`Aparelho: ${aparelho.nome}`);
 
@@ -343,23 +354,40 @@ try {
     await tocar('botao', 'Pronto');
   });
 
-  await passo('pular de campo com as setas do teclado não empurra o desenho', async () => {
+  await passo('com o teclado aberto, o campo em uso fica à vista e o desenho não sai do lugar', async () => {
+    const livre = () => naPagina(() => Math.round(window.visualViewport!.height));
+    const aVista = () =>
+      naPagina(() => {
+        const e = document.activeElement;
+        const c = e?.closest('.conteudo')?.getBoundingClientRect();
+        if (!e || !c) return 'nenhum campo em uso';
+        const [r, vv] = [(e.matches('[type=radio], [type=checkbox]') ? (e.closest('label') ?? e) : e).getBoundingClientRect(), window.visualViewport!];
+        const [de, ate] = [Math.max(c.top, vv.offsetTop), Math.min(c.bottom, vv.offsetTop + vv.height)];
+        const nome = ((e as HTMLInputElement).labels?.[0]?.innerText ?? '').trim();
+        return `${nome}: ${r.top >= de - 1 && r.bottom <= ate + 1 ? 'à vista' : `escondido, ${Math.round(r.top)} a ${Math.round(r.bottom)} em ${Math.round(de)} a ${Math.round(ate)}`}`;
+      });
     await criarCruzamento();
     const [v] = await elementos('via');
     await aparelho.tocar(await lugar(v!.x + 6, v!.y));
     await tocar('botao', 'Editar');
-    const campos = await naPagina(async () => {
-      const todos = [...document.querySelectorAll<HTMLElement>('.gaveta input:not([type=radio], [type=checkbox]), .gaveta textarea')];
-      for (const e of todos) {
-        e.focus();
-        await new Promise((ok) => setTimeout(ok, 400));
-      }
-      return todos.length;
-    });
-    conferir(campos > 2, `só ${campos} campos`);
-    await captura('setas-do-teclado');
+    const antes = await livre();
+    await tocar('campo', 'Largura da pista');
+    await esperar(1500);
+    await captura('teclado-aberto');
+    const notas = [`tela livre de ${antes} para ${await livre()}`, await aVista()];
+    conferir(!notas[1]!.startsWith('nenhum'), notas.join('; '));
+    // Até o último campo do painel, que começa fora da tela.
+    for (let i = 0; i < 14 && !/^Giro|^nenhum/.test(notas.at(-1)!); i++) {
+      await aparelho.proximoCampo();
+      await esperar(600);
+      notas.push(await aVista());
+    }
+    await captura('teclado-ultimo-campo');
     await nadaEmpurrado();
-    return `${campos} campos`;
+    conferir(!notas.some((n) => n.includes('escondido')) && notas.at(-1)!.startsWith('Giro'), notas.join('; '));
+    await tocar('botao', 'Pronto');
+    await ate('a tela inteira de volta', async () => Math.abs((await livre()) - antes) < 3);
+    return notas.join('; ');
   });
 
   await passo('arrastar com o dedo', async () => {
@@ -578,7 +606,7 @@ try {
       await captura(`ao-tocar-${nome}`);
       const escrito = await aparelho.escrito().catch((e: unknown) => String(e));
       writeFileSync(`${PASTA}/ao-tocar-${nome}.txt`, escrito);
-      return [...new Set(escrito.match(/Do you want to download[^"]*|Save to Files|Save Image|AirDrop|Download|Copy/g) ?? [])].join(', ');
+      return [...new Set(escrito.match(/Do you want to download[^"]*|(Deseja|Quer|Você quer)[^"]*|Save to Files|Salvar em Arquivos|Save Image|Salvar Imagem|AirDrop|Download|Baixar|Transferir|Copiar?y?/g) ?? [])].join(', ');
     });
   }
 } finally {

@@ -13,11 +13,18 @@ export function acompanharTela(): void {
     raiz.style.setProperty('--topo', `${Math.round(vv && vv.scale === 1 ? vv.offsetTop : 0)}px`);
     raiz.classList.toggle('teclado', digitando && altura < innerHeight * 0.78);
   };
+  // O teclado encolhe a gaveta, e as setas dele pulam para campos mais abaixo: o campo em uso continua à vista. Botão
+  // apertado com mouse ou dedo não é `:focus-visible`: rolar ali tiraria o botão de baixo do dedo.
+  const mostrarCampo = () => {
+    medir();
+    const campo = document.querySelector<HTMLElement>('.conteudo :focus-visible');
+    rolarAte(campo?.closest<HTMLElement>('.campo, label') ?? campo);
+  };
   medir();
-  vv?.addEventListener('resize', medir);
+  vv?.addEventListener('resize', mostrarCampo);
   vv?.addEventListener('scroll', medir);
   addEventListener('resize', medir);
-  addEventListener('focusin', () => setTimeout(medir, 60));
+  addEventListener('focusin', () => setTimeout(mostrarCampo, 60));
   addEventListener('focusout', () => setTimeout(medir, 60));
 }
 
