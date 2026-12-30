@@ -1,6 +1,6 @@
 name: iPhone simulado
 
-# Usa o site no Safari dos iPhones simulados pela Apple. É o que mais se aproxima do aparelho de verdade.
+# Usa o site no Safari dos iPhones simulados pela Apple, tocando na tela. É o que mais se aproxima do aparelho de verdade.
 on:
   pull_request:
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
   iphone:
     name: ${{ matrix.aparelho }}, iOS ${{ matrix.sistema }}
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -26,18 +26,27 @@ jobs:
           - aparelho: iPhone SE (3rd generation)
             sistema: '18.5'
             mac: macos-15
+            xcode: '26.3'
           - aparelho: iPhone 17
             sistema: '26'
             mac: macos-26
+            xcode: '26.6'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
+      - run: sudo xcode-select -s /Applications/Xcode_${{ matrix.xcode }}.app
+      # O AXe (github.com/cameroncooke/AXe), de terceiros, toca na tela do iPhone simulado. Só existe nesta máquina
+      # temporária: não entra no site.
+      - run: brew install cameroncooke/axe/axe
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      - run: axe --version; axe draw --help; axe type --help; axe gesture pinch --help
       - run: npm ci
       - run: npx vite build --logLevel warn
-      - run: sudo safaridriver --enable
       - run: node testes/iphone/simulador.ts "${{ matrix.aparelho }}" "${{ matrix.sistema }}"
       - if: always()
         uses: actions/upload-artifact@v7
