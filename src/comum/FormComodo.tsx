@@ -91,8 +91,8 @@ export function FormComodo({
       <fieldset className="grupo">
         <legend>Medidas internas, de parede a parede</legend>
         <div className="dupla">
-          {campo('Largura', largura, setLargura, l, '4,20')}
-          {campo('Comprimento', comprimento, setComprimento, c, '3,15')}
+          {campo('Largura', largura, setLargura, l, 'ex.: 4,20')}
+          {campo('Comprimento', comprimento, setComprimento, c, 'ex.: 3,15')}
         </div>
       </fieldset>
       {escolhida.moveis.length > 0 && <Interruptor rotulo="Colocar móveis comuns" detalhe="Depois é só arrastar ou apagar" ligado={comMoveis} aoMudar={setComMoveis} />}

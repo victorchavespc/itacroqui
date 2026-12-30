@@ -58,7 +58,8 @@ O dono do projeto acompanha e testa **só pelo celular**. Escreva para ele em po
   Assim o croqui fica legível num quarto ou numa rodovia.
 - A folha branca do editor é o que sai no Word. Ela cresce sozinha para caber o desenho.
 - Um único código desenha a tela e a imagem exportada (`src/desenho`).
-- PNG com 1890 px de largura e 300 dpi gravados no arquivo (16 cm no Word).
+- PNG com 1890 px de largura e 300 dpi gravados no arquivo (16 cm no Word). Ao **copiar**, o navegador tira os
+  300 dpi: a imagem colada pode entrar em outro tamanho, e a tela avisa.
 - Título abaixo do desenho, `Croqui 01:` em negrito. Título e legenda podem ser desligados.
 - Sem brasão nem nome de instituição.
 

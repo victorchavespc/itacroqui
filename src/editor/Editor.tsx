@@ -70,7 +70,7 @@ function UltimaParede() {
       <CampoMedida
         rotulo="Medida interna desta parede"
         valor={e.medida.tipo === 'calculada' ? null : e.medida}
-        exemplo="4,20"
+        exemplo="ex.: 4,20"
         aoDefinir={(m) => definir(m.valor, m.casas)}
         aoLimpar={() => gravar(definirMedidaDaParede(croquiAtual(), e.id, { tipo: 'calculada' }))}
       />

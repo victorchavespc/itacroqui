@@ -54,7 +54,7 @@ export function FormMedida({ croqui, e }: { croqui: Croqui; e: Medivel }) {
           key={`${e.id}-${origem}`}
           rotulo={e.tipo === 'parede' ? 'Medida interna, de canto a canto' : origem === 'aferida' ? 'Medida no local' : 'Medida informada'}
           valor={digitada}
-          exemplo="4,20"
+          exemplo="ex.: 4,20"
           foco={nova && !digitada}
           aoDefinir={(m) => definirMedida(e.id, comOrigem(m, origem))}
           aoLimpar={() => definirMedida(e.id, { tipo: 'calculada' })}
@@ -64,7 +64,7 @@ export function FormMedida({ croqui, e }: { croqui: Croqui; e: Medivel }) {
         <Campo
           rotulo="Quem informou"
           gravado={medida.fonte === FONTE_PENDENTE ? '' : medida.fonte}
-          exemplo="planta do imóvel, fabricante"
+          exemplo="ex.: planta do imóvel"
           maximo={120}
           foco={medida.fonte === FONTE_PENDENTE}
           aoConfirmar={(texto) => {
