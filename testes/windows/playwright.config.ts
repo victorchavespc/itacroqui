@@ -19,11 +19,10 @@ export default defineConfig({
   outputDir: '../../test-results',
   projects: [
     ...Object.entries(telas).map(([name, tela]) => ({ name, testMatch: 'e2e/*.spec.ts', use: { ...navegador, ...tela } })),
-    // Com janela de verdade e um de cada vez: a área de transferência do Windows é uma só.
+    // Com janela de verdade. Rodar com --workers=1: a área de transferência do Windows é uma só.
     ...Object.entries(telas).map(([name, tela]) => ({
       name: `janela-${name}`,
       testMatch: 'windows/*.spec.ts',
-      workers: 1,
       use: { ...navegador, ...tela, headless: process.platform !== 'win32' },
     })),
   ],

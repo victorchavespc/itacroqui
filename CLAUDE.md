@@ -180,7 +180,8 @@ Nomes do domínio em português (parede, vestigio, cota, folha), no código e na
 - `npm test`: testes dos cálculos.
 - `npm run e2e`: monta croquis no navegador, em tela de celular e de computador.
 - `npx playwright test -c testes/windows/playwright.config.ts`: ensaia aqui o que o fluxo "Windows" roda no GitHub a cada envio
-  a um ramo `claude/`, em Windows 11 e Windows Server, com `NAVEGADOR=chrome` e `msedge`.
+  a um ramo `claude/`, em Windows 11 e Windows Server, com `NAVEGADOR=chrome` e `msedge`. As janelas (`janela-*`) levam
+  `--workers=1`: duas ao mesmo tempo copiam uma por cima da outra.
 - `node testes/iphone/simulador.ts ensaio`, depois de `npx vite build`: ensaia aqui o roteiro do iPhone. No GitHub é o fluxo
   "iPhone simulado", que só roda quando alguém pede, em duas metades por aparelho, de quase uma hora cada.
 - `npm run verificar`: lint, tipos, testes e build. Rodar antes de cada push.

@@ -81,7 +81,8 @@ test('coordenadas a partir do canto, e a tabela para o Word', async ({ page, con
   });
   expect(html).toContain('<table');
   expect(html).toContain('&lt;entrada&gt;');
-  expect(texto!.split('\n')[1]).toBe('1\tVestígio 1\tA partir de A, 1,20\u00a0m ao longo da parede e 0,85\u00a0m perpendicular a ela');
+  // O Windows troca a quebra de linha.
+  expect(texto!.split(/\r?\n/)[1]).toBe('1\tVestígio 1\tA partir de A, 1,20\u00a0m ao longo da parede e 0,85\u00a0m perpendicular a ela');
 });
 
 test('mudar a medida da parede leva junto o ponto fixo e o vestígio amarrado', async ({ page }) => {

@@ -41,7 +41,10 @@ jobs:
             $p = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\$n" -ErrorAction SilentlyContinue).'(default)'
             if ($p) { "$n $((Get-Item $p).VersionInfo.ProductVersion)" } else { "$n ausente" }
           }
-      - run: npx playwright test -c testes/windows/playwright.config.ts
+      - run: npx playwright test -c testes/windows/playwright.config.ts --project=notebook --project="full-hd-*"
+      # A área de transferência do Windows é uma só: uma janela de cada vez, ou uma copia por cima da outra.
+      - if: always()
+        run: npx playwright test -c testes/windows/playwright.config.ts --project="janela-*" --workers=1 --repeat-each=3 --retries=0
       - if: always()
         uses: actions/upload-artifact@v7
         with:

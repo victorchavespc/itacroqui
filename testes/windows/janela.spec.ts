@@ -95,6 +95,8 @@ test('do cruzamento ao Word: copiar a imagem e a tabela, salvar PNG e PDF', asyn
     console.log(`tabela: ${JSON.stringify({ ...a, html: a.html.slice(0, 1500) })}`);
     expect(a.texto).toContain('Estojo de munição, próximo ao meio-fio');
     expect(a.html).toMatch(/<table[\s\S]*Arial/);
+    // O .NET lê esta parte como texto antigo do Windows; os bytes são UTF-8, como o Word espera.
+    expect(Buffer.from(a.html, 'latin1').toString('utf8')).toContain('Estojo de munição, próximo ao meio-fio');
   }
 });
 
