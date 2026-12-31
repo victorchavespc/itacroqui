@@ -9,25 +9,27 @@ import { LARGURA_MM } from '../dominio/escala.ts';
 import { doTipo } from '../dominio/tipos.ts';
 import { lugarDoMotorista, type PontoDeVista } from '../dominio/volumes.ts';
 import { useEditor } from '../editor/estado.ts';
-import { baixar, nomeDeArquivo } from '../exportacao/entrega.ts';
+import { nomeDeArquivo } from '../exportacao/entrega.ts';
 import { comResolucao } from '../exportacao/png.ts';
 import type { Ajustes } from '../tres/cena.ts';
 import { AVISO_DA_VISTA, LENTES, type Vista, Visor } from '../tres/visor.ts';
+import { salvarArquivo } from './arquivos.ts';
 
 const TAMANHOS = { hd: [1920, 1080, 'Full HD'], '4k': [3840, 2160, '4K'], a4: [3508, 2480, 'A4 deitado'] } as const;
 type Tamanho = keyof typeof TAMANHOS;
 
-const AJUDA: Record<Vista, string> = {
-  cima: 'Arraste para mover e aproxime com dois dedos.',
-  inclinada: 'Arraste para girar, use dois dedos para mover e aproximar.',
-  olhos: 'Toque no chão para ir até lá. Arraste para olhar em volta.',
+const ajuda = (dedo: boolean): Record<Vista, string> => ({
+  cima: dedo ? 'Arraste para mover e aproxime com dois dedos.' : 'Arraste para mover. A roda do mouse aproxima.',
+  inclinada: dedo ? 'Arraste para girar, use dois dedos para mover e aproximar.' : 'Arraste para girar. A roda do mouse aproxima, e o botão direito move.',
+  olhos: `${dedo ? 'Toque' : 'Clique'} no chão para ir até lá. Arraste para olhar em volta.`,
   volante: 'Do lugar de quem dirige, com o veículo onde está no croqui. Arraste para olhar em volta.',
-};
+});
 
 const INICIAIS: Ajustes = { paredesInteiras: false, nomes: true, textos: false, sombras: true, luz: 210 };
 
 export default function Vista3D() {
   const croqui = useEditor((s) => s.croqui)!;
+  const dedo = useEditor((s) => s.dedo);
   const lugar = useRef<HTMLDivElement>(null);
   const visor = useRef<Visor | null>(null);
   const [falhou, setFalhou] = useState(false);
@@ -96,8 +98,8 @@ export default function Vista3D() {
       foto.width = foto.height = 0;
       if (!png) throw new Error('sem imagem');
       const bytes = comResolucao(new Uint8Array(await png.arrayBuffer()), (l * 25.4) / LARGURA_MM);
-      baixar(new Blob([bytes], { type: 'image/png' }), nomeDeArquivo(`${croqui.titulo} 3D`, 'png'));
-      avisar({ texto: 'Foto salva. Ela entra no Word com 16 cm de largura.' });
+      const salvou = await salvarArquivo(new Blob([bytes], { type: 'image/png' }), nomeDeArquivo(`${croqui.titulo} 3D`, 'png'));
+      if (salvou) avisar({ texto: 'Foto salva. Ela entra no Word com 16 cm de largura.' });
     } catch (erro) {
       console.error(erro);
       avisar({ texto: 'Não consegui tirar a foto. Tente um tamanho menor.', erro: true });
@@ -122,7 +124,7 @@ export default function Vista3D() {
       </div>
       <div className="controles">
         <p className="ajuda-da-vista" role="status">
-          {AJUDA[vista]}
+          {ajuda(dedo)[vista]}
         </p>
         <div className="chips fila" role="group" aria-label="De onde olhar">
           <button aria-pressed={vista === 'inclinada'} onClick={() => ver('inclinada')}>

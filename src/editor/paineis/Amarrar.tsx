@@ -195,7 +195,7 @@ function Situacao({ croqui, v, a }: { croqui: Croqui; v: Vestigio; a: Amarrando 
       <div className="caixa amarela" role="status" ref={aparecer}>
         <Icone nome="amarrar" />
         <p>
-          <b>{lugares.length === 2 ? 'Dois lugares' : 'Quatro lugares'} têm essas medidas.</b> Toque no certo, no desenho.
+          <b>{lugares.length === 2 ? 'Dois lugares' : 'Quatro lugares'} têm essas medidas.</b> Escolha o certo, no desenho.
         </p>
       </div>
     );
@@ -206,7 +206,7 @@ function Situacao({ croqui, v, a }: { croqui: Croqui; v: Vestigio; a: Amarrando 
       <div>
         <p>
           <b>Marcador no lugar.</b>
-          {lugares.length > 1 && ' Se for do outro lado, toque nele no desenho.'}
+          {lugares.length > 1 && ' Se for do outro lado, escolha o outro no desenho.'}
         </p>
         {lugares.length === 2 && (
           <button className="secundario" onClick={() => escolherLugar(1 - amarracao.posicao!)}>

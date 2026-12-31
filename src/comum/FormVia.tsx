@@ -6,7 +6,7 @@ import { ajustarAoDesenho, criarCroqui, inserir, novoId } from '../dominio/croqu
 import { lerMedida } from '../dominio/numeros.ts';
 import type { Croqui, MedidaDaVia } from '../dominio/tipos.ts';
 import { type MedidasDigitadas, medidasQueDefinem, montarVia, nomeDaMedida, type ViaPronta } from '../dominio/vias.ts';
-import { CampoDeMedidaNova } from './campos.tsx';
+import { CampoDeMedidaNova, Grupo } from './campos.tsx';
 import { FolhaPronta } from './FolhaPronta.tsx';
 
 /** Croqui novo com uma via pronta. Só tem escala quando as medidas foram digitadas. */
@@ -81,8 +81,7 @@ export function FormVia({
           <FolhaPronta croqui={modelo} descricao={`Desenho de ${escolhida.nome}`} />
         </div>
       )}
-      <fieldset className="grupo">
-        <legend>Medidas feitas no local</legend>
+      <Grupo rotulo="Medidas feitas no local">
         <div className="dupla">
           {campos.map((campo) => (
             <CampoDeMedidaNova
@@ -96,7 +95,7 @@ export function FormVia({
           ))}
         </div>
         {campos.includes('margem') && <p className="nota">Sem a medida, {beira} não entra no desenho.</p>}
-      </fieldset>
+      </Grupo>
       <button className="principal" onClick={() => (campos.some(falta) || campos.some((c) => erro(c)) ? setCobrar(true) : aoCriar(escolhida, medidas))}>
         {textoDoBotao}
       </button>

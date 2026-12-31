@@ -5,3 +5,5 @@ playwright-report
 *.local
 .DS_Store
 *.croqui
+capturas-iphone
+capturas-windows

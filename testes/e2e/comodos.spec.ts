@@ -60,7 +60,7 @@ test('segundo cômodo desenhado à mão, encostado no primeiro', async ({ page }
   const medida = page.getByLabel('Medida interna desta parede');
   // Desce do canto, atravessa e volta ao outro canto. O toque erra um pouco.
   await tocar(page, 4.2, 2, 2, 2);
-  await tocar(page, 4.2, 4, 3, 0);
+  await tocar(page, 4.2, 3.8, 3, 0);
   await medida.fill('1,80');
   await medida.press('Enter');
   await tocar(page, 0, 3.95, 3, 3);

@@ -1,6 +1,7 @@
 // Gaveta de símbolos e de vestígios. Tocar coloca no desenho; no computador também dá para arrastar.
 import { type DragEvent, useDeferredValue, useState } from 'react';
 import { buscarSimbolos, categorias, miniaturaDoSimbolo, naLista, type Simbolo, simbolos } from '../../biblioteca/biblioteca.ts';
+import { SEM_CORRETOR } from '../../comum/campos.tsx';
 import { Icone } from '../../comum/Icone.tsx';
 import { AMARELO, TINTA } from '../../desenho/cores.ts';
 import { emOrdem, proximoNumero } from '../../dominio/vestigios.ts';
@@ -60,7 +61,8 @@ export function Simbolos() {
           placeholder="Buscar símbolo"
           aria-label="Buscar símbolo"
           enterKeyHint="search"
-          autoComplete="off"
+          {...SEM_CORRETOR}
+          autoCapitalize="none"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}

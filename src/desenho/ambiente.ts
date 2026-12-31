@@ -8,11 +8,11 @@ export const FAMILIA = 'Barlow, system-ui, sans-serif';
 
 export const fonte = (tamanho: number, peso: number, italico = false): string => `${italico ? 'italic ' : ''}${peso} ${tamanho}px ${FAMILIA}`;
 
-/** As fontes vão junto com o site. Precisam estar prontas antes da primeira medida de texto. */
+/** As fontes vão junto com o site. Precisam estar prontas antes da primeira medida de texto. A que não chegar é trocada pela do aparelho. */
 export async function carregarFontes(): Promise<void> {
   const usadas = [fonte(20, 500), fonte(20, 600), fonte(20, 700), fonte(20, 500, true)];
   const prazo = new Promise((pronto) => setTimeout(pronto, 4000));
-  await Promise.race([Promise.all(usadas.map((f) => document.fonts.load(f, 'Croqui 1≈'))), prazo]);
+  await Promise.race([Promise.allSettled(usadas.map((f) => document.fonts.load(f, 'Croqui 1≈'))), prazo]);
   larguras.clear();
 }
 

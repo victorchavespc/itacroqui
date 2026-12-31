@@ -4,6 +4,12 @@ import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } f
 import { escreverCurto, escreverNumero, lerGraus, lerMedida, type MedidaLida } from '../dominio/numeros.ts';
 import { MAIOR_TITULO } from '../dominio/tipos.ts';
 
+/**
+ * O corretor do teclado trocaria "arvore" por outra palavra, e nome, número e placa por algo que ninguém digitou. No
+ * iPhone, o balão dele ainda engole o toque seguinte. Fica ligado só nos textos corridos (CampoTexto).
+ */
+export const SEM_CORRETOR = { autoComplete: 'off', autoCorrect: 'off', spellCheck: false } as const;
+
 interface PropsDoCampo {
   rotulo: string;
   /** Texto que representa o valor gravado. */
@@ -63,7 +69,7 @@ export function Campo({ rotulo, gravado, aoConfirmar, unidade, teclado = 'text',
           type="text"
           inputMode={teclado}
           enterKeyHint="done"
-          autoComplete="off"
+          {...SEM_CORRETOR}
           placeholder={exemplo}
           maxLength={maximo}
           value={texto}
@@ -262,6 +268,22 @@ export function Interruptor({ rotulo, detalhe, ligado, aoMudar }: { rotulo: stri
   );
 }
 
+/**
+ * Campos sob um rótulo. Sem `fieldset`: no Safari do iPhone, quando a prévia de cima muda de tamanho, ele pode abrir
+ * um vão da altura do rótulo.
+ */
+export function Grupo({ rotulo, classe = 'grupo', papel = 'group', children }: { rotulo: string; classe?: string; papel?: 'group' | 'radiogroup'; children: ReactNode }) {
+  const id = useId();
+  return (
+    <div className={classe} role={papel} aria-labelledby={id}>
+      <p id={id} className="rotulo">
+        {rotulo}
+      </p>
+      {children}
+    </div>
+  );
+}
+
 /** Uma escolha entre poucas opções, todas à vista. */
 export function Escolha<T extends string>({
   rotulo,
@@ -276,8 +298,7 @@ export function Escolha<T extends string>({
 }) {
   const nome = useId();
   return (
-    <fieldset className="escolha">
-      <legend>{rotulo}</legend>
+    <Grupo rotulo={rotulo} classe="escolha" papel="radiogroup">
       <div>
         {opcoes.map(([id, texto]) => (
           <label key={id} className={id === valor ? 'marcada' : undefined}>
@@ -286,7 +307,7 @@ export function Escolha<T extends string>({
           </label>
         ))}
       </div>
-    </fieldset>
+    </Grupo>
   );
 }
 
@@ -319,7 +340,7 @@ export function CampoDeMedidaNova({ rotulo, texto, aoMudar, exemplo, erro }: { r
           type="text"
           inputMode="decimal"
           enterKeyHint="done"
-          autoComplete="off"
+          {...SEM_CORRETOR}
           placeholder={exemplo}
           value={texto}
           onChange={(e) => aoMudar(e.target.value)}

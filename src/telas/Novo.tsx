@@ -1,5 +1,5 @@
 // Novo croqui: escolher o tipo e, conforme ele, a base e as medidas.
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { guardarFoto, listarCroquis, proximoTitulo, salvarCroqui } from '../armazenamento/croquis.ts';
 import { abrirFotos, prepararFoto } from '../armazenamento/fotos.ts';
 import { avisar } from '../comum/avisos.ts';
@@ -142,6 +142,20 @@ function MinhaFoto({ tipo }: { tipo: BaseDoCroqui }) {
     }, ASSUNTO[tipo]);
     setAbrindo(false);
   };
+
+  // No computador, a foto também pode ser arrastada da pasta para cá.
+  const receber = useRef(comFoto);
+  receber.current = comFoto;
+  useEffect(() => {
+    const soltou = (e: DragEvent) => {
+      const foto = [...(e.dataTransfer?.files ?? [])].find((f) => f.type.startsWith('image/'));
+      if (!foto) return;
+      e.preventDefault();
+      void receber.current(foto);
+    };
+    document.addEventListener('drop', soltou);
+    return () => document.removeEventListener('drop', soltou);
+  }, []);
 
   return (
     <>

@@ -71,7 +71,7 @@ export function Editar() {
   if (!croqui) return null;
   const e = selecao.length === 1 ? achar(croqui, selecao[0]!) : undefined;
   if (!e) return <p className="nota">{selecao.length} objetos selecionados. Arraste para mover todos juntos.</p>;
-  if (e.travado) return <p className="nota">Está travado. Toque em Destravar para poder mudar.</p>;
+  if (e.travado) return <p className="nota">Está travado. Use Destravar para poder mudar.</p>;
   return (
     <div className="formulario" key={e.id}>
       <Formulario croqui={croqui} e={e} />
@@ -399,7 +399,7 @@ function FormReferencia({ croqui, e }: { croqui: Croqui; e: Referencia }) {
       <p className="nota">
         {amarrados.length > 0
           ? `Amarrados a ele: ${amarrados.length > 1 ? 'vestígios' : 'vestígio'} ${amarrados.join(', ')}. Se ele mudar de lugar, o marcador acompanha.`
-          : 'A letra e a descrição saem na legenda. Para usar, toque em um vestígio e em Amarrar.'}
+          : 'A letra e a descrição saem na legenda. Para usar, selecione um vestígio e vá em Amarrar.'}
       </p>
     </>
   );

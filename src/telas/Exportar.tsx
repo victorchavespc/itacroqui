@@ -13,10 +13,10 @@ import { TITULOS, tabelaDeVestigios, tabelaEmHtml, tabelaEmTexto } from '../domi
 import { type Croqui, doTipo, type EstiloDaImagem } from '../dominio/tipos.ts';
 import { apararFolha, gravar, mudar, useEditor } from '../editor/estado.ts';
 import { salvarAgora } from '../editor/salvamento.ts';
-import { baixar, compartilhar, copiarImagem, copiarTabela, nomeDeArquivo, podeCompartilhar, podeCopiarImagem } from '../exportacao/entrega.ts';
+import { compartilhar, copiarImagem, copiarTabela, nomeDeArquivo, podeCompartilhar, podeCopiarImagem } from '../exportacao/entrega.ts';
 import { gerarPdf } from '../exportacao/pdf.ts';
 import { gerarPng } from '../exportacao/png.ts';
-import { salvarBackup } from './arquivos.ts';
+import { salvarArquivo, salvarBackup } from './arquivos.ts';
 
 /**
  * Deixa a imagem pronta enquanto a pessoa confere. O iPhone só aceita copiar e compartilhar no instante do
@@ -118,8 +118,8 @@ export function Exportar() {
     await copiarImagem(png());
     avisar({ texto: 'Imagem copiada. Cole no Word e confira a largura: 16 cm.' });
   }, 'Este navegador não deixou copiar a imagem. Use Salvar PNG.');
-  const salvar = fazer(async () => baixar(await png(), nome), 'Não consegui gerar a imagem. Tente de novo.');
-  const salvarPdf = fazer(async () => baixar(await gerarPdf(croqui), nomeDeArquivo(croqui.titulo, 'pdf')), 'Não consegui gerar o PDF. Tente de novo.');
+  const salvar = fazer(async () => salvarArquivo(await png(), nome), 'Não consegui gerar a imagem. Tente de novo.');
+  const salvarPdf = fazer(async () => salvarArquivo(await gerarPdf(croqui), nomeDeArquivo(croqui.titulo, 'pdf')), 'Não consegui gerar o PDF. Tente de novo.');
   const enviar = fazer(async () => compartilhar(await png(), nome), 'Não consegui compartilhar. Use Salvar PNG.');
   const guardar = fazer(async () => {
     await salvarAgora();

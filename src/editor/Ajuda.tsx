@@ -55,7 +55,7 @@ export function textoDaAjuda(e: EstadoDoEditor): string {
     case 'abertura':
       return 'Arraste ao longo da parede. Virar muda o lado que abre.';
     case 'vestigio':
-      if (presoPelaAmarracao(croqui, x)) return 'Está no lugar que as distâncias dizem. Para mudar, toque em Amarrar.';
+      if (presoPelaAmarracao(croqui, x)) return 'Está no lugar que as distâncias dizem. Para mudar, use Amarrar.';
       return `Arraste até o lugar certo. ${formulario} para escrever a descrição.`;
     case 'via':
       return `Puxe as pontas para mostrar mais ou menos da via. ${formulario} para as medidas.`;

@@ -85,7 +85,7 @@ type Ponto = readonly [number, number];
 const sessoes = new WeakMap<Page, CDPSession | null>();
 
 /** Toque de verdade no Chromium. O WebKit do Playwright não tem isso: lá o arrasto é com o mouse. */
-async function sessaoDeToque(page: Page): Promise<CDPSession | null> {
+export async function sessaoDeToque(page: Page): Promise<CDPSession | null> {
   if (!sessoes.has(page)) {
     const deToque = noCelular(page) && page.context().browser()?.browserType().name() === 'chromium';
     sessoes.set(page, deToque ? await page.context().newCDPSession(page) : null);
@@ -191,8 +191,11 @@ export async function elementos<T extends Elemento['tipo']>(page: Page, tipo: T)
   return (await guardado(page)).elementos.filter((e): e is Extract<Elemento, { tipo: T }> => e.tipo === tipo);
 }
 
-/** Espera o salvamento automático alcançar o que se vê na tela. */
-export const quando = <T>(ler: () => Promise<T>) => expect.poll(ler, { timeout: 5000 });
+/**
+ * Espera o salvamento automático alcançar o que se vê na tela. O objeto que ainda não foi guardado faz a leitura falhar:
+ * é só tentar de novo, e o motivo aparece se ele nunca chegar.
+ */
+export const quando = <T>(ler: () => Promise<T>) => expect.poll(() => ler().catch((e: unknown) => `ainda não: ${String(e)}`), { timeout: 5000 });
 
 // ---------------------------------------------------------------- arquivos
 

@@ -3,6 +3,7 @@ import { type DragEvent, useCallback, useEffect, useRef, useState } from 'react'
 import type { Resumo } from '../armazenamento/banco.ts';
 import { apagarCroqui, duplicarCroqui, listarCroquis, semBackup } from '../armazenamento/croquis.ts';
 import { avisar } from '../comum/avisos.ts';
+import { SEM_CORRETOR } from '../comum/campos.tsx';
 import { Dialogo } from '../comum/Dialogo.tsx';
 import { Icone } from '../comum/Icone.tsx';
 import { dispensar, instalarAgora, useInstalar } from '../comum/instalar.ts';
@@ -212,7 +213,7 @@ export function Inicio() {
             {croquis.length > MUITOS && (
               <label className="busca">
                 <Icone nome="busca" tamanho={20} />
-                <input type="search" value={busca} placeholder="Buscar croqui" aria-label="Buscar croqui" onChange={(e) => setBusca(e.target.value)} />
+                <input type="search" value={busca} placeholder="Buscar croqui" aria-label="Buscar croqui" {...SEM_CORRETOR} autoCapitalize="none" onChange={(e) => setBusca(e.target.value)} />
               </label>
             )}
             {achados.length === 0 && <p className="nota">Nenhum croqui com “{busca.trim()}”.</p>}

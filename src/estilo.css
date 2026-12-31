@@ -78,8 +78,7 @@ body {
 h1,
 h2,
 p,
-ul,
-fieldset {
+ul {
   margin: 0;
   padding: 0;
 }
@@ -96,14 +95,6 @@ h1 {
 h2 {
   font-size: 17px;
   line-height: 1.25;
-}
-
-fieldset {
-  border: 0;
-}
-
-legend {
-  padding: 0;
 }
 
 button,
@@ -151,6 +142,24 @@ button:disabled {
   margin: auto;
   font-size: 30px;
   font-weight: 700;
+  text-align: center;
+}
+
+/* Se o programa não chegar, só o estilo pode avisar. */
+.abrindo::after {
+  content: 'Não abriu? Confira a internet e recarregue a página.';
+  display: block;
+  padding: 10px 20px;
+  font-size: 16px;
+  font-weight: 500;
+  opacity: 0;
+  animation: surgir 0s 7s forwards;
+}
+
+@keyframes surgir {
+  to {
+    opacity: 1;
+  }
 }
 
 /* ------------------------------------------------------------ botões */
@@ -248,7 +257,7 @@ button:disabled {
 
 .tela {
   flex: 1;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
 }
 
@@ -508,7 +517,7 @@ button:disabled {
   line-height: 1.25;
 }
 
-.grupo legend {
+.grupo > .rotulo {
   font-weight: 700;
   margin-bottom: 8px;
 }
@@ -640,7 +649,7 @@ button:disabled {
   background: var(--amarelo);
 }
 
-.escolha legend {
+.escolha > .rotulo {
   font-weight: 600;
   margin-bottom: 6px;
 }
@@ -652,7 +661,9 @@ button:disabled {
   overflow: hidden;
 }
 
+/* `relative` prende a bolinha escondida ao nome dela: solta, esticaria a página, e o navegador rolaria o site inteiro. */
 .escolha label {
+  position: relative;
   flex: 1 1 auto;
   display: grid;
   place-items: center;
@@ -719,11 +730,29 @@ button:disabled {
 
 /* ------------------------------------------------------------ editor */
 
+/* `hidden` ainda deixa o navegador rolar a área: ao pular de campo com as setas do teclado, o Safari empurraria o desenho
+   para fora da tela. `clip` não deixa; o iPhone com sistema anterior ao 16 não conhece e fica com `hidden`. */
+.editor,
+.miolo,
+.centro {
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+}
+
+@supports (overflow: clip) {
+  body,
+  .editor,
+  .miolo,
+  .centro {
+    overflow: clip;
+  }
+}
+
 .editor {
   flex: 1;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 
 .editor .titulo {
@@ -756,14 +785,12 @@ button:disabled {
 .miolo {
   flex: 1;
   display: flex;
-  overflow: hidden;
 }
 
 .centro {
   flex: 1;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 
 .palco {
@@ -915,7 +942,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
 }
@@ -973,7 +1000,7 @@ button:disabled {
 }
 
 .gaveta-simbolos .grade {
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
@@ -1328,14 +1355,16 @@ dialog h2 {
     width: calc(88px + env(safe-area-inset-left));
     padding: 8px 6px 8px calc(6px + env(safe-area-inset-left));
     gap: 4px;
-    overflow-y: auto;
+    overflow: hidden auto;
     border-top: 0;
     border-right: 1px solid var(--divisa);
   }
 
+  /* Em notebook de tela baixa os botões encolhem: a barra de rolagem do Windows os apertaria e cortaria o último. */
   .barra.em-pe button {
-    flex: none;
-    min-height: 62px;
+    flex: 0 1 62px;
+    min-height: 46px;
+    padding-block: 1px;
     font-size: 14px;
   }
 
@@ -1370,6 +1399,7 @@ dialog h2 {
 
   .barra.em-pe button {
     flex: 1 0 45%;
+    min-height: 62px;
   }
 
   .lado {
@@ -1407,6 +1437,26 @@ dialog h2 {
 @media (max-width: 899px) {
   .exportar .previa {
     margin-inline: -6px;
+  }
+}
+
+/* Mouse comum não rola para o lado: o que ficaria escondido passa para a linha de baixo. */
+@media (hover: hover) and (pointer: fine) {
+  .chips.fila {
+    flex-wrap: wrap;
+    gap: 6px;
+    overflow: visible;
+  }
+
+  .chips.fila button {
+    min-height: 36px;
+    padding: 3px 11px;
+  }
+
+  .posicoes {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    overflow: visible;
   }
 }
 
@@ -1577,7 +1627,7 @@ kbd {
   display: grid;
   gap: 10px;
   max-height: 58%;
-  overflow-y: auto;
+  overflow: hidden auto;
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
   background: var(--fundo);
   border-top: 1px solid var(--divisa);
