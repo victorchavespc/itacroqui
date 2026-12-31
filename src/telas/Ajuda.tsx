@@ -14,7 +14,7 @@ const TEMAS: readonly (readonly [Tema, string])[] = [
 
 const PASSOS: readonly (readonly [string, string])[] = [
   ['Comece pela base', 'Cômodo, via ou veículo prontos, ou a foto da planta. Digite as medidas que você tirou no local.'],
-  ['Coloque os objetos', 'Em Símbolos, toque na figura. Arraste para o lugar, puxe a alça para girar e use as ações para mudar posição, cor ou etiqueta.'],
+  ['Coloque os objetos', 'Em Símbolos, escolha a figura. Arraste para o lugar, puxe a alça para girar e use as ações para mudar posição, cor ou etiqueta.'],
   ['Marque os vestígios', 'Os números seguem a ordem e a legenda se escreve sozinha. Em Amarrar, digite as distâncias e o vestígio vai para o lugar.'],
   ['Exporte', 'Copie a imagem, salve em PNG ou gere o PDF em A4. No Word, a imagem tem 16 cm de largura.'],
 ];

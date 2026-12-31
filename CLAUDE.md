@@ -4,6 +4,7 @@ Site para peritos criminais desenharem croquis de laudos periciais, em portuguê
 O usuário não sabe usar CAD: em 5 minutos, sem tutorial, sai um croqui pronto para o Word.
 
 O dono do projeto acompanha e testa **só pelo celular**, e não tem iPhone. Escreva para ele em português, sem jargão.
+Quem mais usa o site está no **Windows 11, no Chrome ou no Edge**: é ali que cada mudança precisa ser testada primeiro.
 
 ## Regras que não podem ser quebradas
 
@@ -119,6 +120,10 @@ O dono do projeto acompanha e testa **só pelo celular**, e não tem iPhone. Esc
   croqui: na via entra Ponto fixo no lugar de Parede; no veículo, Texto.
 - Com um objeto selecionado, a barra de ferramentas dá lugar às ações dele.
 - Uma linha de ajuda acima da barra diz sempre o próximo passo.
+- Mouse comum não rola para o lado: com mouse, fila que não cabe passa para a linha de baixo (`@media (pointer: fine)`). A ajuda
+  fala de clique e roda do mouse a quem usa mouse, e de toque a quem usa o dedo.
+- Arquivo arrastado da pasta para o site nunca tira o croqui da tela (`src/comum/soltar.ts`). Na escolha da base, a foto solta
+  começa o croqui.
 - Aparência clara, escura ou a do aparelho, em Ajuda. A folha é sempre branca. As cores do site são variáveis no começo de
   `src/estilo.css`.
 
@@ -160,6 +165,8 @@ site com um roteiro curto de teste e **parar** para o dono testar.
 - `src/telas`: início, novo croqui, exportar, vista em 3D, ajuda.
 - `testes/exemplos`: croquis salvos em fases anteriores, sem dado de caso real.
 - `testes/e2e`: croquis montados no navegador. Um ponto do desenho é achado na tela por `data-origem`, em `.mesa`.
+- `testes/windows`: roda os roteiros de `testes/e2e` no Chrome e no Edge do Windows, em três tamanhos de tela (notebook de 1366 e
+  Full HD a 125% e 150%), e confere a área de transferência do Windows, de onde o Word cola.
 - `testes/iphone`: o mesmo roteiro num iPhone simulado pela Apple (toque pela ferramenta AXe, num Mac do GitHub) e, como
   ensaio, no Chromium. O toque às vezes é recusado pela ferramenta, não pelo site: ler o registro antes de concluir.
 - `biblioteca`: símbolos e cômodos prontos, embutidos no site na publicação (nenhum símbolo é buscado
@@ -172,9 +179,10 @@ Nomes do domínio em português (parede, vestigio, cota, folha), no código e na
 - `npm run dev`: abre o site em desenvolvimento.
 - `npm test`: testes dos cálculos.
 - `npm run e2e`: monta croquis no navegador, em tela de celular e de computador.
+- `npx playwright test -c testes/windows/playwright.config.ts`: ensaia aqui o que o fluxo "Windows" roda no GitHub a cada envio
+  a um ramo `claude/`, em Windows 11 e Windows Server, com `NAVEGADOR=chrome` e `msedge`.
 - `node testes/iphone/simulador.ts ensaio`, depois de `npx vite build`: ensaia aqui o roteiro do iPhone. No GitHub é o fluxo
-  "iPhone simulado", que roda a cada envio a um ramo `claude/`, em duas metades por aparelho, de quase uma hora cada; um
-  envio novo cancela o que estiver rodando, e `[skip ci]` na mensagem evita isso.
+  "iPhone simulado", que só roda quando alguém pede, em duas metades por aparelho, de quase uma hora cada.
 - `npm run verificar`: lint, tipos, testes e build. Rodar antes de cada push.
 
 `@playwright/test` fica fixo na versão 1.63.0, a que funciona com o navegador já instalado no ambiente

@@ -1,11 +1,9 @@
 name: iPhone simulado
 
 # Usa o site no Safari dos iPhones simulados pela Apple, tocando na tela. É o que mais se aproxima do aparelho de verdade.
+# Só roda quando alguém pede: leva uma hora, e o site é mais usado no Windows.
 on:
-  pull_request:
   workflow_dispatch:
-  push:
-    branches: ['claude/**']
 
 permissions:
   contents: read

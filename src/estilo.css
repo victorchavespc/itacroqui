@@ -643,7 +643,9 @@ button:disabled {
   overflow: hidden;
 }
 
+/* `relative` prende a bolinha escondida ao nome dela: solta, esticaria a página, e o navegador rolaria o site inteiro. */
 .escolha label {
+  position: relative;
   flex: 1 1 auto;
   display: grid;
   place-items: center;
@@ -721,6 +723,7 @@ button:disabled {
 }
 
 @supports (overflow: clip) {
+  body,
   .editor,
   .miolo,
   .centro {
@@ -1413,6 +1416,26 @@ dialog h2 {
 @media (max-width: 899px) {
   .exportar .previa {
     margin-inline: -6px;
+  }
+}
+
+/* Mouse comum não rola para o lado: o que ficaria escondido passa para a linha de baixo. */
+@media (hover: hover) and (pointer: fine) {
+  .chips.fila {
+    flex-wrap: wrap;
+    gap: 6px;
+    overflow: visible;
+  }
+
+  .chips.fila button {
+    min-height: 36px;
+    padding: 3px 11px;
+  }
+
+  .posicoes {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    overflow: visible;
   }
 }
 

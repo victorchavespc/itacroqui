@@ -118,6 +118,8 @@ test('ir a um campo do fim do painel rola só o painel, e o desenho fica no luga
   await page.locator('.conteudo input, .conteudo button').last().evaluate((e) => e.scrollIntoView({ block: 'center' }));
   expect(await page.locator('.conteudo').evaluateAll((es) => Math.max(...es.map((e) => e.scrollTop)))).toBeGreaterThan(0);
   expect(await topo()).toBe(antes);
+  // Nada fica para fora por baixo: a página inteira não tem como andar, nem em notebook de tela baixa.
+  expect(await page.evaluate(() => document.body.scrollHeight - innerHeight)).toBe(0);
 
   // O teclado do celular encolhe a tela, e o campo em uso continua à vista.
   const escondidos = () =>

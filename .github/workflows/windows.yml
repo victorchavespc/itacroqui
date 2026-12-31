@@ -1,0 +1,52 @@
+name: Windows
+
+# Onde o site é mais usado: Windows, no Chrome e no Edge que já vêm nas máquinas do GitHub.
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: ${{ matrix.sistema }}, ${{ matrix.navegador }}
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        sistema: [windows-11-arm, windows-2025]
+        navegador: [chrome, msedge]
+    env:
+      NAVEGADOR: ${{ matrix.navegador }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Sistema e navegadores instalados
+        shell: powershell
+        run: |
+          (Get-CimInstance Win32_OperatingSystem).Caption
+          foreach ($n in 'chrome.exe', 'msedge.exe') {
+            $p = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\$n" -ErrorAction SilentlyContinue).'(default)'
+            if ($p) { "$n $((Get-Item $p).VersionInfo.ProductVersion)" } else { "$n ausente" }
+          }
+      - run: npx playwright test -c testes/windows/playwright.config.ts
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: capturas-${{ matrix.sistema }}-${{ matrix.navegador }}
+          path: |
+            capturas-windows
+            test-results
+          retention-days: 7
