@@ -136,3 +136,60 @@ test('ir a um campo do fim do painel rola só o painel, e o desenho fica no luga
     await page.setViewportSize(tela);
   }
 });
+
+test('com o teclado aberto, o botão de usar as medidas aparece inteiro junto com o campo', async ({ page }) => {
+  test.skip(!noCelular(page), 'o teclado só cobre a tela no celular');
+  await page.goto('/');
+  await botao(page, 'Novo croqui').click();
+  await page.getByRole('button', { name: /^Via pública/ }).click();
+  await botao(page, 'Cruzamento').click();
+  // No iPhone, a janela não encolhe com o teclado: só a parte à vista. Aqui o navegador encolhe as duas.
+  const tela = page.viewportSize()!;
+  await page.evaluate((h) => Object.defineProperty(window, 'innerHeight', { get: () => h }), tela.height);
+  await page.setViewportSize({ ...tela, height: 400 });
+  const sobra = (nome: string) => page.evaluate((n) => {
+    const alvo = [...document.querySelectorAll<HTMLElement>('.campo, .principal')].find((e) => e.innerText.includes(n))!.getBoundingClientRect();
+    return Math.min(alvo.top - document.querySelector('.topo')!.getBoundingClientRect().bottom, document.querySelector('.tela')!.getBoundingClientRect().bottom - alvo.bottom);
+  }, nome);
+  for (const campo of ['Largura da pista', 'Largura da transversal']) {
+    await page.locator('.tela').evaluate((e) => (e.scrollTop = 0));
+    await page.getByLabel(campo).evaluate((e: HTMLElement) => e.focus({ preventScroll: true }));
+    await expect.poll(() => sobra('Usar estas medidas')).toBeGreaterThanOrEqual(0);
+    expect(await sobra(campo)).toBeGreaterThanOrEqual(0);
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  }
+});
+
+test('com o teclado aberto, um toque só no botão basta: a página não anda debaixo do dedo', async ({ page }) => {
+  test.skip(!noCelular(page), 'o teclado só cobre a tela no celular');
+  // Como no iPhone: pouco depois que o campo perde o foco, o teclado sai e a parte à vista cresce.
+  await page.addInitScript(() => {
+    const vv = window.visualViewport!;
+    let aberto = false;
+    Object.defineProperty(vv, 'height', { get: () => (aberto ? 365 : innerHeight) });
+    for (const e of ['focusin', 'focusout'])
+      document.addEventListener(e, () =>
+        setTimeout(() => {
+          aberto = document.activeElement?.matches('input') ?? false;
+          vv.dispatchEvent(new Event('resize'));
+        }, 30),
+      );
+  });
+  await page.goto('/');
+  await botao(page, 'Novo croqui').click();
+  await page.getByRole('button', { name: /^Via pública/ }).click();
+  await botao(page, 'Cruzamento').click();
+  await page.getByLabel('Largura da pista').fill('8,10');
+  await page.getByLabel('Largura da transversal').tap();
+  await page.keyboard.type('7,00');
+  const usar = botao(page, 'Usar estas medidas');
+  await usar.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const c = (await usar.boundingBox())!;
+  const dedo = await page.context().newCDPSession(page);
+  const ponto = { x: c.x + c.width / 2, y: c.y + c.height / 2 };
+  await dedo.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [ponto] });
+  await page.waitForTimeout(120);
+  await dedo.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(page.locator('.mesa')).toBeVisible({ timeout: 3000 });
+});

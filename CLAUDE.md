@@ -127,7 +127,8 @@ O dono do projeto acompanha e testa **só pelo celular**, e não tem iPhone. Esc
   mas não acusa `ctx.roundRect` nem `structuredClone`: não usar.
 - Defeitos que só o Safari mostrou: `fieldset` abre um vão (usar `Grupo`, de `src/comum/campos.tsx`); o corretor do
   teclado troca a busca e engole o toque seguinte (campo curto leva `SEM_CORRETOR`); área com `overflow: hidden` ainda
-  rola sozinha e leva o desenho embora (`clip`, em `src/estilo.css`).
+  rola sozinha e leva o desenho embora (`clip`, em `src/estilo.css`); fechar o teclado com o dedo ainda no botão faz a página
+  descer e o clique cair noutro campo (`confirmarAoTocarFora`, em `src/comum/tela.ts`, espera o clique).
 - O site publicado leva uma política de segurança (em `vite.config.ts`) que barra qualquer endereço de fora e
   proíbe `eval`. Em desenvolvimento ela não existe: conferir no site pronto (`npm run e2e` já faz isso).
 

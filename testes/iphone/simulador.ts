@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as esperar } from 'node:timers/promises';
 import type { Croqui, Elemento } from '../../src/dominio/tipos.ts';
 import { ensaio, iphone, type Lugar } from './aparelho.ts';
-import { arquivoRecebido, cortarInternet, erros, naPagina, paginaAberta, PORTA, servidor, SIMPLES, SITE } from './pagina.ts';
+import { arquivoRecebido, avisos, cortarInternet, erros, naPagina, paginaAberta, PORTA, servidor, SIMPLES, SITE } from './pagina.ts';
 
 const [modelo = 'ensaio', sistema = '', so = ''] = process.argv.slice(2);
 const PASTA = 'capturas-iphone';
@@ -40,6 +40,8 @@ function conferir(certo: boolean, oQue: string): void {
 const inicio: Lugar = { x: 0, y: 0 };
 /** Toques que o simulador perdeu ou segurou demais, e foram repetidos. Num aparelho de verdade isso não existe. */
 let repetidos = 0;
+/** Toques que encostaram no botão e viraram clique em outro lugar: a página andou debaixo do dedo. */
+let desviados = 0;
 
 type Alvo = 'botao' | 'texto' | 'campo' | 'chave' | 'mesa';
 
@@ -120,6 +122,7 @@ async function tocar(que: Alvo, nome: string): Promise<void> {
     const comeco = toques.find((t) => t.tipo === 'touchstart');
     const fim = toques.find((t) => t.tipo === 'touchend');
     const demora = comeco && fim ? Math.round(fim.quando - comeco.quando) : null;
+    if (comeco?.noAlvo && toques.some((t) => t.tipo === 'click')) desviados++;
     const caso = JSON.stringify(toques.map((t) => [t.tipo, Math.round(t.x), Math.round(t.y), Math.round(t.quando), t.noAlvo]));
     console.log(`  toque em “${nome}” não virou clique (${vez}): demora ${demora} ms, mira ${Math.round(p.x)},${Math.round(p.y)}, ${caso}`);
     if (demora !== null && demora < 350 && vez >= 2) throw new Error(`o toque em “${nome}” não virou clique: ${caso}`);
@@ -599,20 +602,29 @@ try {
       await aparelho.fecharNavegador().catch(() => {});
       await aparelho.abrir(`${SITE}?vez=${++vezes}&de-verdade${exportar}`);
       await ate('a página nova', async () => paginaAberta() !== antiga, 90_000);
-      // A pergunta do iPhone para os programas da página: não dá para esperar resposta dela depois do toque.
-      await ate('o botão livre', () => naPagina(() => !document.querySelector('.botoes-de-saida button:disabled')));
-      await aparelho.tocar(naTela(await mirar('botao', botao)));
+      // O toque que a ferramenta larga não chega à página: repete até o site entregar o arquivo.
+      avisos.length = 0;
+      for (let vez = 1; avisos.length === 0; vez++) {
+        conferir(vez <= 4, `tocou ${vez - 1} vezes e o site não entregou nada`);
+        await ate('o botão livre', () => naPagina(() => !document.querySelector('.botoes-de-saida button:disabled')));
+        await aparelho.tocar(naTela(await mirar('botao', botao)));
+        await ate('o arquivo', async () => avisos.length > 0, 12_000).catch(() => repetidos++);
+      }
       await esperar(3000);
       await captura(`ao-tocar-${nome}`);
       await esperar(4000);
       await captura(`depois-de-tocar-${nome}`);
       const escrito = await aparelho.escrito().catch((e: unknown) => String(e));
       writeFileSync(`${PASTA}/ao-tocar-${nome}.txt`, escrito);
+      // Antes de fechar o navegador, que também cancela o menu.
+      const entregue = avisos.map((a) => `${a.como}: ${a.nome}`).join('; ');
       const tapada = paginaAberta();
       await aparelho.fecharNavegador().catch(() => {});
       await aparelho.abrir(`${SITE}?vez=${++vezes}`);
       await ate('o site de volta', async () => paginaAberta() !== tapada, 90_000);
-      return [...new Set(escrito.match(/Do you want to download[^"]*|(Deseja|Quer|Você quer)[^"]*|Save to Files|Salvar em Arquivos|Save Image|Salvar Imagem|AirDrop|Download|Baixar|Transferir|Copiar?y?/g) ?? [])].join(', ');
+      const esperado = nome === 'png' || modelo === 'ensaio' ? /^baixado/ : nome === 'pdf' ? /^pelo menu: .*application\/pdf/ : /^pelo menu: .*image\/png/;
+      conferir(esperado.test(entregue) && !entregue.includes('recusado'), entregue);
+      return [entregue, ...new Set(escrito.match(/Do you want to download[^"]*|(Deseja|Quer|Você quer)[^"]*|Save to Files|Salvar em Arquivos|Save Image|Salvar Imagem|AirDrop|Download|Baixar|Transferir|Copiar?y?/g) ?? [])].join(', ');
     });
   }
 
@@ -632,5 +644,5 @@ try {
   servidor.close();
 }
 const certos = resultados.filter((r) => !r.erro).length;
-console.log(`\n${certos} de ${resultados.length} certos em ${aparelho.nome}. Toques repetidos: ${repetidos}`);
+console.log(`\n${certos} de ${resultados.length} certos em ${aparelho.nome}. Toques repetidos: ${repetidos}, cliques que caíram noutro lugar: ${desviados}`);
 process.exit(certos === resultados.length ? 0 : 1);

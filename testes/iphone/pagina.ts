@@ -16,6 +16,11 @@ export interface Toque {
   quando: number;
   noAlvo: boolean;
 }
+/** O que o site entregou ao aparelho, quando ninguém segura o arquivo. */
+export interface Aviso {
+  como: 'baixado' | 'pelo menu' | 'recusado';
+  nome: string;
+}
 export interface Piloto {
   toques: Toque[];
   erros: string[];
@@ -84,6 +89,22 @@ function naChegada(): void {
       for (const f of d?.files ?? []) piloto.arquivos.push({ nome: f.name, como: 'pelo menu Compartilhar', blob: f });
       return Promise.resolve();
     };
+  } else {
+    // Entrega ao aparelho de verdade e só avisa. O aviso sai antes: a pergunta do iPhone para os programas da página.
+    const avisar = (a: Aviso) => void fetch('/piloto/aviso', { method: 'POST', keepalive: true, body: JSON.stringify(a) });
+    const clicar = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+      if (this.download) avisar({ como: 'baixado', nome: this.download });
+      clicar.call(this);
+    };
+    const menu = navigator.share?.bind(navigator);
+    if (menu)
+      navigator.share = (d?: ShareData) => {
+        avisar({ como: 'pelo menu', nome: d?.files?.map((f) => `${f.name} (${f.type})`).join(', ') ?? '' });
+        const r = menu(d);
+        r.catch((e: DOMException) => avisar({ como: 'recusado', nome: `${e.name}: ${e.message}` }));
+        return r;
+      };
   }
 
   void (async () => {
@@ -128,6 +149,7 @@ const fila: number[] = [];
 let esperando: { pagina: string; res: ServerResponse } | null = null;
 const ordens = new Map<number, { codigo: string; responder: (r: { v?: unknown; e?: string }) => void }>();
 export const erros: string[] = [];
+export const avisos: Aviso[] = [];
 let recebido = Buffer.alloc(0);
 
 function entregar(): void {
@@ -171,6 +193,10 @@ export const servidor = createServer(async (req, res) => {
     const { erros: novos, ...r } = JSON.parse(String(await corpo())) as { v?: unknown; e?: string; erros: string[] };
     erros.push(...novos);
     ordens.get(id)?.responder(r);
+    return void mandar('');
+  }
+  if (pathname === '/piloto/aviso') {
+    avisos.push(JSON.parse(String(await corpo())) as Aviso);
     return void mandar('');
   }
   if (pathname === '/piloto/arquivo') {
