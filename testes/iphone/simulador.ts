@@ -316,8 +316,13 @@ console.log(`Aparelho: ${aparelho.nome}`);
 
 try {
   await passo('a página abre e o dedo funciona', async () => {
-    await aparelho.abrir(SIMPLES);
-    await ate('a página simples', async () => paginaAberta() !== '', 180_000);
+    // Recém-ligado, o aparelho é tão lento que o Safari desiste da página: pede de novo.
+    for (let vez = 1; paginaAberta() === ''; vez++) {
+      await aparelho.abrir(SIMPLES);
+      await ate('a página simples', async () => paginaAberta() !== '', 90_000).catch((e: unknown) => {
+        if (vez === 6) throw e;
+      });
+    }
     await esperar(3000);
     await captura('pagina-simples');
     const p = { x: 180, y: 300 };
