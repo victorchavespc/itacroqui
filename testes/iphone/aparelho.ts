@@ -71,13 +71,14 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
           return;
         }
         // Recusa sempre vem explicada: sem explicação nenhuma, o programa caiu ou não respondeu.
-        if (/could not establish simulator input/i.test(motivo) || !`${stdout}${stderr}`.trim() || Date.now() - comeco > 150_000) {
+        // Recusa que não acaba também é defeito da ferramenta, e religar o aparelho resolve.
+        if (/could not establish simulator input/i.test(motivo) || !`${stdout}${stderr}`.trim() || vez === 30 || Date.now() - comeco > 150_000) {
           quebrou = true;
           tropecos++;
           throw new Error(`a ferramenta de toque quebrou: ${motivo.slice(0, 300)}`, { cause: e });
         }
         recusas++;
-        if (vez === 30 || (!trava && !detalhado && !/No input was sent|busy/i.test(motivo))) throw new Error(`AXe ${a[0]} (${vez} vezes): ${motivo.slice(0, 300)}`, { cause: e });
+        if (!trava && !detalhado && !/No input was sent|busy/i.test(motivo)) throw new Error(`AXe ${a[0]} (${vez} vezes): ${motivo.slice(0, 300)}`, { cause: e });
         // Logo em seguida a máquina ainda está quente, e o toque passa mais fácil.
         await esperar(vez < 6 ? 200 : 1500);
       }
