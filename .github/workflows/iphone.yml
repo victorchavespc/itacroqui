@@ -16,13 +16,15 @@ concurrency:
 
 jobs:
   iphone:
-    name: ${{ matrix.aparelho }}, iOS ${{ matrix.sistema }}
-    runs-on: ${{ matrix.mac }}
+    name: ${{ matrix.em.aparelho }}, iOS ${{ matrix.em.sistema }}, parte ${{ matrix.parte }}
+    runs-on: ${{ matrix.em.mac }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        include:
+        # Cada parte leva quase uma hora. O nome da parte vai para o roteiro.
+        parte: ['1/2', '2/2']
+        em:
           - aparelho: iPhone SE (3rd generation)
             sistema: '18.5'
             mac: macos-15
@@ -37,7 +39,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: sudo xcode-select -s /Applications/Xcode_${{ matrix.xcode }}.app
+      - run: sudo xcode-select -s /Applications/Xcode_${{ matrix.em.xcode }}.app
       # O AXe (github.com/cameroncooke/AXe), de terceiros, toca na tela do iPhone simulado. Só existe nesta máquina
       # temporária: não entra no site.
       - run: brew install cameroncooke/axe/axe
@@ -47,10 +49,10 @@ jobs:
       - run: axe --version
       - run: npm ci
       - run: npx vite build --logLevel warn
-      - run: node testes/iphone/simulador.ts "${{ matrix.aparelho }}" "${{ matrix.sistema }}"
+      - run: node testes/iphone/simulador.ts "${{ matrix.em.aparelho }}" "${{ matrix.em.sistema }}" ${{ matrix.parte }}
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: capturas-${{ matrix.mac }}
+          name: capturas-${{ matrix.em.mac }}-${{ strategy.job-index }}
           path: capturas-iphone
           retention-days: 7

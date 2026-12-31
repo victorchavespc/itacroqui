@@ -52,11 +52,12 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
   let quebrou = false;
   const dedo = async (...a: string[]): Promise<void> => {
     gestos++;
+    const comeco = Date.now();
     for (let vez = 1; ; vez++) {
       // Uma vez sim, outra não, pede o motivo detalhado da recusa.
       const detalhado = vez % 2 === 0;
       try {
-        return void (await rodar('axe', [...(detalhado ? ['--output', 'json'] : []), ...a, '--udid', udid, ...(detalhado ? ['--verbose'] : [])]));
+        return void (await rodar('axe', [...(detalhado ? ['--output', 'json'] : []), ...a, '--udid', udid, ...(detalhado ? ['--verbose'] : [])], 40_000));
       } catch (e) {
         const { message = '', stdout = '', stderr = '' } = e as { message?: string; stdout?: string; stderr?: string };
         const motivo = `${stdout} ${stderr || message}`.replace(/\s+/g, ' ').trim();
@@ -69,15 +70,16 @@ export async function iphone(modelo: string, sistema: string): Promise<Aparelho>
           tropecos++;
           return;
         }
-        // Recusa sempre vem explicada; sem explicação nenhuma, o programa caiu.
-        if (/could not establish simulator input/i.test(motivo) || !`${stdout}${stderr}`.trim()) {
+        // Recusa sempre vem explicada: sem explicação nenhuma, o programa caiu ou não respondeu.
+        if (/could not establish simulator input/i.test(motivo) || !`${stdout}${stderr}`.trim() || Date.now() - comeco > 150_000) {
           quebrou = true;
           tropecos++;
           throw new Error(`a ferramenta de toque quebrou: ${motivo.slice(0, 300)}`, { cause: e });
         }
         recusas++;
         if (vez === 30 || (!trava && !detalhado && !/No input was sent|busy/i.test(motivo))) throw new Error(`AXe ${a[0]} (${vez} vezes): ${motivo.slice(0, 300)}`, { cause: e });
-        await esperar(1500);
+        // Logo em seguida a máquina ainda está quente, e o toque passa mais fácil.
+        await esperar(vez < 6 ? 200 : 1500);
       }
     }
   };

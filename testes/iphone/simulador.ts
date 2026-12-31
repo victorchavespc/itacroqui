@@ -2,6 +2,7 @@
 //   node testes/iphone/simulador.ts "iPhone 17" 26.5     (num Mac com Xcode e AXe; no GitHub, é o fluxo "iPhone simulado")
 //   node testes/iphone/simulador.ts ensaio               (o mesmo roteiro no Chromium, em qualquer computador)
 //   node testes/iphone/simulador.ts ensaio '' 3D         (só os passos com 3D no nome)
+//   node testes/iphone/simulador.ts ensaio '' 1/2        (metade dos passos, um sim, um não)
 // Antes, montar o site com: npx vite build
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as esperar } from 'node:timers/promises';
@@ -60,6 +61,7 @@ const mirar = (que: Alvo, nome: string) =>
         };
         const e = acha();
         if (!e) return null;
+        // Com o teclado aberto, o iPhone já conta as posições a partir do que está à vista: descontar `offsetTop` erraria.
         const vv = window.visualViewport!;
         const meio = () => {
           const c = e.getBoundingClientRect();
@@ -75,7 +77,7 @@ const mirar = (que: Alvo, nome: string) =>
         };
         await parado();
         const m = meio();
-        if (m.y < vv.offsetTop + 4 || m.y > vv.offsetTop + vv.height - 4 || m.x < 4 || m.x > innerWidth - 4) {
+        if (m.y < 4 || m.y > vv.height - 4 || m.x < 4 || m.x > innerWidth - 4) {
           // Rola só o que o dedo rolaria: `scrollIntoView` empurra também o que está em volta.
           for (let a = e.parentElement; a; a = a.parentElement) {
             const { overflowX, overflowY } = getComputedStyle(a);
@@ -90,7 +92,7 @@ const mirar = (que: Alvo, nome: string) =>
         if (!naFrente || !(e.contains(naFrente) || naFrente.closest('label')?.contains(e))) throw new Error(`coberto por ${naFrente ? `${naFrente.tagName} ${naFrente.className}` : 'algo fora da tela'}`);
         window.piloto.alvo = e.closest('label') ?? e;
         window.piloto.toques = [];
-        return { x: (p.x - vv.offsetLeft) * vv.scale, y: (p.y - vv.offsetTop) * vv.scale };
+        return p;
       },
       que,
       nome,
@@ -249,16 +251,18 @@ async function consertar(): Promise<void> {
 async function nadaEmpurrado(): Promise<void> {
   const empurrado = await naPagina(() => {
     const presas = [...document.querySelectorAll('body, body *')].filter((e) => !(e instanceof HTMLTextAreaElement || e instanceof HTMLInputElement) && ((e.scrollTop > 0 && !/auto|scroll/.test(getComputedStyle(e).overflowY)) || (e.scrollLeft > 0 && !/auto|scroll/.test(getComputedStyle(e).overflowX))));
-    const topo = (document.querySelector('#raiz')?.getBoundingClientRect().top ?? 0) - window.visualViewport!.offsetTop;
+    const topo = document.querySelector('#raiz')?.getBoundingClientRect().top ?? 0;
     return [...presas.map((e) => `${e.tagName}.${e.className} ${e.scrollLeft},${e.scrollTop}`), ...(Math.abs(topo) > 3 ? [`o topo do site, ${topo}`] : [])];
   });
   conferir(empurrado.length === 0, `saiu do lugar: ${empurrado.join(', ')}`);
 }
 
+let ordem = 0;
 const resultados: { nome: string; erro?: string }[] = [];
 async function passo(nome: string, f: () => Promise<string | void>): Promise<void> {
   // O primeiro passo descobre onde a página começa na tela: sempre roda.
-  if (resultados.length > 0 && !nome.includes(so)) return;
+  const [, parte, partes] = /^(\d)\/(\d)$/.exec(so)?.map(Number) ?? [];
+  if (parte && partes ? ordem++ % partes !== parte - 1 && ordem > 1 : resultados.length > 0 && !nome.includes(so)) return;
   // Se a ferramenta largou um gesto no meio, o passo recomeça uma vez: um toque pela metade não diz nada sobre o site.
   for (let vez = 1; ; vez++) {
     const quando = Date.now();
@@ -362,7 +366,7 @@ try {
         const c = e?.closest('.conteudo')?.getBoundingClientRect();
         if (!e || !c) return 'nenhum campo em uso';
         const [r, vv] = [(e.matches('[type=radio], [type=checkbox]') ? (e.closest('label') ?? e) : e).getBoundingClientRect(), window.visualViewport!];
-        const [de, ate] = [Math.max(c.top, vv.offsetTop), Math.min(c.bottom, vv.offsetTop + vv.height)];
+        const [de, ate] = [Math.max(c.top, 0), Math.min(c.bottom, vv.height)];
         const nome = ((e as HTMLInputElement).labels?.[0]?.innerText ?? '').trim();
         return `${nome}: ${r.top >= de - 1 && r.bottom <= ate + 1 ? 'à vista' : `escondido, ${Math.round(r.top)} a ${Math.round(r.bottom)} em ${Math.round(de)} a ${Math.round(ate)}`}`;
       });
@@ -376,12 +380,18 @@ try {
     await captura('teclado-aberto');
     const notas = [`tela livre de ${antes} para ${await livre()}`, await aVista()];
     conferir(!notas[1]!.startsWith('nenhum'), notas.join('; '));
-    // Até o último campo do painel, que começa fora da tela.
-    for (let i = 0; i < 14 && !/^Giro|^nenhum/.test(notas.at(-1)!); i++) {
+    // A tecla para nas listas, que o iPhone abre de outro jeito; antes disso, já passou por campos de fora da tela.
+    for (let i = 0; i < 14 && notas.at(-1) !== notas.at(-2) && !notas.at(-1)!.startsWith('nenhum'); i++) {
       await aparelho.proximoCampo();
       await esperar(600);
       notas.push(await aVista());
     }
+    await captura('teclado-pulando');
+    await nadaEmpurrado();
+    // O último campo do painel: aparece quando se rola até ele, e o teclado sobe por cima.
+    await tocar('campo', 'Giro');
+    await esperar(1500);
+    notas.push(await aVista());
     await captura('teclado-ultimo-campo');
     await nadaEmpurrado();
     conferir(!notas.some((n) => n.includes('escondido')) && notas.at(-1)!.startsWith('Giro'), notas.join('; '));
@@ -516,18 +526,6 @@ try {
     return notas.join(', ');
   });
 
-  await passo('entrar e sair do 3D dez vezes não esgota a memória de vídeo', async () => {
-    await criarCruzamento();
-    for (let i = 0; i < 10; i++) {
-      if (i > 0) await tocar('botao', 'Voltar');
-      await tocar('botao', 'Mais');
-      await tocar('botao', 'Ver em 3D');
-      await vista3D();
-    }
-    const { cores } = await receber('Salvar foto');
-    conferir(cores > 8, `a última vista saiu com ${cores} cores`);
-  });
-
   for (const fase of [1, 2]) {
     await passo(`croqui salvo na fase ${fase} abre igual`, async () => {
       const antigo = JSON.parse(readFileSync(`testes/exemplos/croqui-da-fase-${fase}.json`, 'utf8')) as Croqui;
@@ -617,6 +615,18 @@ try {
       return [...new Set(escrito.match(/Do you want to download[^"]*|(Deseja|Quer|Você quer)[^"]*|Save to Files|Salvar em Arquivos|Save Image|Salvar Imagem|AirDrop|Download|Baixar|Transferir|Copiar?y?/g) ?? [])].join(', ');
     });
   }
+
+  await passo('entrar e sair do 3D dez vezes não esgota a memória de vídeo', async () => {
+    await criarCruzamento();
+    for (let i = 0; i < 10; i++) {
+      if (i > 0) await tocar('botao', 'Voltar');
+      await tocar('botao', 'Mais');
+      await tocar('botao', 'Ver em 3D');
+      await vista3D();
+    }
+    const { cores } = await receber('Salvar foto');
+    conferir(cores > 8, `a última vista saiu com ${cores} cores`);
+  });
 } finally {
   await aparelho.fechar().catch(() => {});
   servidor.close();

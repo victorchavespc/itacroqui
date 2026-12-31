@@ -172,7 +172,8 @@ Nomes do domínio em português (parede, vestigio, cota, folha), no código e na
 - `npm test`: testes dos cálculos.
 - `npm run e2e`: monta croquis no navegador, em tela de celular e de computador.
 - `node testes/iphone/simulador.ts ensaio`, depois de `npx vite build`: ensaia aqui o roteiro do iPhone. No GitHub é o fluxo
-  "iPhone simulado", que roda a cada envio a um ramo `claude/`; um envio novo cancela o que estiver rodando.
+  "iPhone simulado", que roda a cada envio a um ramo `claude/`, em duas metades por aparelho, de quase uma hora cada; um
+  envio novo cancela o que estiver rodando, e `[skip ci]` na mensagem evita isso.
 - `npm run verificar`: lint, tipos, testes e build. Rodar antes de cada push.
 
 `@playwright/test` fica fixo na versão 1.63.0, a que funciona com o navegador já instalado no ambiente
