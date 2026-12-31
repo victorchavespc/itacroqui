@@ -3,7 +3,8 @@ import { defineConfig } from '@playwright/test';
 import base from '../../playwright.config.ts';
 
 const channel = process.env.NAVEGADOR;
-const navegador = { browserName: 'chromium', ...(channel ? { channel } : {}) } as const;
+// O Playwright esconde as barras de rolagem; no Windows elas aparecem e ocupam lugar.
+const navegador = { browserName: 'chromium' as const, ...(channel ? { channel } : {}), launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } };
 // O que sobra para a página, tirando as abas e a barra de tarefas.
 const telas = {
   // Notebook simples, 1366x768.

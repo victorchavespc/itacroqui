@@ -1342,9 +1342,11 @@ dialog h2 {
     border-right: 1px solid var(--divisa);
   }
 
+  /* Em notebook de tela baixa os botões encolhem: a barra de rolagem do Windows os apertaria e cortaria o último. */
   .barra.em-pe button {
-    flex: none;
-    min-height: 62px;
+    flex: 0 1 62px;
+    min-height: 46px;
+    padding-block: 1px;
     font-size: 14px;
   }
 
@@ -1379,6 +1381,7 @@ dialog h2 {
 
   .barra.em-pe button {
     flex: 1 0 45%;
+    min-height: 62px;
   }
 
   .lado {

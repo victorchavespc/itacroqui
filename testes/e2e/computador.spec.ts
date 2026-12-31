@@ -43,6 +43,18 @@ test('com mouse comum, todas as categorias e todas as posições ficam à vista,
   await expect(botao(page, 'Carro')).toBeInViewport({ ratio: 1 });
 });
 
+test('em notebook de tela baixa, todas as ferramentas cabem, sem barra de rolagem', async ({ page }) => {
+  await criarVia(page, 'Cruzamento', RUA);
+  const barra = page.locator('.barra');
+  for (const height of [585, 506]) {
+    await page.setViewportSize({ width: 1280, height });
+    await expect(barra.getByRole('button')).toHaveCount(8);
+    expect(await barra.evaluate((b) => b.scrollHeight - b.clientHeight), `sobra na altura, janela de ${height}`).toBeLessThanOrEqual(0);
+    expect(await barra.evaluate((b) => [...b.children].filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent))).toEqual([]);
+    await expect(botao(page, 'Mais')).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test('soltar um arquivo da pasta não tira o croqui da tela, e a foto solta no lugar certo começa um croqui', async ({ page }) => {
   await criarVia(page, 'Cruzamento', RUA);
   const endereco = page.url();
