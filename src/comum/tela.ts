@@ -22,12 +22,36 @@ export function acompanharTela(): void {
     rolarAte(campo);
     if (campo && raiz.classList.contains('teclado')) mostrarBotaoDepoisDe(campo);
   };
+  // Enquanto o teclado sobe, o iPhone também rola a gaveta por conta própria, às vezes por último, e o campo fica cortado. Por
+  // isso o lugar é conferido outra vez quando tudo para, a não ser que o dedo já tenha assumido.
+  let conferir: ReturnType<typeof setTimeout> | undefined;
+  let mexeu = false;
+  const conferirDepois = () => {
+    clearTimeout(conferir);
+    if (!mexeu) conferir = setTimeout(mostrarCampo, 250);
+  };
+  const assumir = () => {
+    mexeu = true;
+    clearTimeout(conferir);
+  };
   medir();
-  vv?.addEventListener('resize', mostrarCampo);
-  vv?.addEventListener('scroll', medir);
+  vv?.addEventListener('resize', () => {
+    mostrarCampo();
+    conferirDepois();
+  });
+  vv?.addEventListener('scroll', () => {
+    medir();
+    conferirDepois();
+  });
   addEventListener('resize', medir);
-  addEventListener('focusin', () => setTimeout(mostrarCampo, 60));
+  addEventListener('focusin', () => {
+    mexeu = false;
+    setTimeout(mostrarCampo, 60);
+    conferirDepois();
+  });
   addEventListener('focusout', () => setTimeout(medir, 60));
+  document.addEventListener('scroll', () => raiz.classList.contains('teclado') && conferirDepois(), { capture: true, passive: true });
+  for (const tipo of ['pointerdown', 'wheel']) document.addEventListener(tipo, assumir, { capture: true, passive: true });
 }
 
 /**

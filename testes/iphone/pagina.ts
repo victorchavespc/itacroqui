@@ -25,6 +25,8 @@ export interface Piloto {
   toques: Toque[];
   erros: string[];
   arquivos: { nome: string; como: string; blob: Blob }[];
+  /** O que aconteceu com a tela por último: teclado que sobe, painel que rola. */
+  tela: string[];
   alvo: Element | null;
   rodar: (id: number, f: () => unknown) => void;
 }
@@ -42,6 +44,7 @@ function naChegada(): void {
     toques: [],
     erros: [],
     arquivos: [],
+    tela: [],
     alvo: null,
     rodar: (id, f) => {
       Promise.resolve()
@@ -70,6 +73,16 @@ function naChegada(): void {
   for (const tipo of ['touchstart', 'touchend', 'touchcancel'] as const)
     addEventListener(tipo, (e) => anotar(tipo, e.changedTouches[0]!.clientX, e.changedTouches[0]!.clientY, e), { capture: true, passive: true });
   addEventListener('click', (e) => anotar('click', e.clientX, e.clientY, e), { capture: true, passive: true });
+
+  const vv = window.visualViewport!;
+  const contar = (o: string, e: Element | null) => {
+    piloto.tela.push(`${Math.round(performance.now())} ${o} ${Math.round(vv.height)}${e ? ` rolado ${Math.round(e.scrollTop)}` : ''}`);
+    if (piloto.tela.length > 25) piloto.tela.shift();
+  };
+  const gaveta = () => document.querySelector('.conteudo');
+  for (const tipo of ['resize', 'scroll']) vv.addEventListener(tipo, () => contar(`tela-${tipo}`, gaveta()));
+  document.addEventListener('scroll', (e) => contar('rolou', e.target instanceof Element ? e.target : null), { capture: true, passive: true });
+  addEventListener('focusin', () => contar('entrou', gaveta()));
 
   // Fica com os arquivos que o site entrega, em vez de abrir o menu do aparelho.
   if (!location.search.includes('de-verdade')) {

@@ -193,3 +193,43 @@ test('com o teclado aberto, um toque só no botão basta: a página não anda de
   await dedo.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect(page.locator('.mesa')).toBeVisible({ timeout: 3000 });
 });
+
+test('com o teclado aberto, o campo volta à vista se o iPhone rolar o painel por último, e o dedo continua mandando', async ({ page }) => {
+  test.skip(!noCelular(page), 'o teclado só cobre a tela no celular');
+  await page.addInitScript(() => {
+    let altura = 0;
+    Object.defineProperty(window.visualViewport!, 'height', { get: () => altura || innerHeight });
+    Object.assign(window, { teclado: (h: number, evento: string) => ((altura = h), window.visualViewport!.dispatchEvent(new Event(evento))) });
+  });
+  const teclado = (h: number, evento: string) =>
+    page.evaluate(([a, e]) => (window as unknown as { teclado: (h: number, e: string) => void }).teclado(a as number, e as string), [h, evento]);
+  await criarVia(page, 'Cruzamento', { 'Largura da pista': '8,10', 'Largura da transversal': '7,00' });
+  const [v] = await elementos(page, 'via');
+  await tocar(page, v!.x + 6, v!.y);
+  await editar(page);
+  const painel = page.locator('.conteudo');
+  const giro = page.getByLabel('Giro');
+  const cortado = async () => {
+    const [c, g] = [(await painel.boundingBox())!, (await giro.boundingBox())!];
+    return Math.max(c.y - g.y, g.y + g.height - (c.y + c.height), 0);
+  };
+  await giro.tap();
+  await teclado(500, 'resize');
+  // O resto do teclado chega só com o aviso de rolagem.
+  await page.waitForTimeout(100);
+  await teclado(365, 'scroll');
+  await expect.poll(cortado).toBe(0);
+  // O navegador desfaz a rolagem depois que o site já mostrou o campo.
+  await page.waitForTimeout(400);
+  await painel.evaluate((e) => (e.scrollTop -= 60));
+  await expect.poll(cortado).toBe(0);
+  // Quem rola com o dedo não é puxado de volta.
+  const c = (await painel.boundingBox())!;
+  const dedo = await page.context().newCDPSession(page);
+  const y = c.y + c.height / 2;
+  await dedo.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 12, y: y - 30 }] });
+  for (let i = 1; i <= 8; i++) await dedo.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 12, y: y - 30 + i * 14 }] });
+  await dedo.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(700);
+  expect(await cortado()).toBeGreaterThan(20);
+});

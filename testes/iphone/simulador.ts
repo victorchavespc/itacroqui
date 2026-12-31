@@ -396,12 +396,22 @@ try {
     }
     await captura('teclado-pulando');
     await nadaEmpurrado();
-    // O último campo do painel: aparece quando se rola até ele, e o teclado sobe por cima.
-    await tocar('campo', 'Giro');
-    await esperar(1500);
-    notas.push(await aVista());
-    await captura('teclado-ultimo-campo');
-    await nadaEmpurrado();
+    // O último campo do painel: aparece quando se rola até ele, e o teclado sobe por cima. Várias vezes, porque o iPhone nem
+    // sempre faz as coisas na mesma ordem.
+    for (let vez = 1; vez <= 4; vez++) {
+      await naPagina(() => {
+        (document.activeElement as HTMLElement | null)?.blur();
+        for (const c of document.querySelectorAll('.conteudo')) c.scrollTop = 0;
+        window.piloto.tela = [];
+      });
+      await ate('o teclado fechado', async () => Math.abs((await livre()) - antes) < 3);
+      await tocar('campo', 'Giro');
+      await esperar(1500);
+      const nota = await aVista();
+      notas.push(nota.includes('escondido') ? `${nota} [${(await naPagina(() => window.piloto.tela)).join(' | ')}]` : nota);
+      if (vez === 1 || nota.includes('escondido')) await captura('teclado-ultimo-campo');
+      await nadaEmpurrado();
+    }
     conferir(!notas.some((n) => n.includes('escondido')) && notas.at(-1)!.startsWith('Giro'), notas.join('; '));
     await tocar('botao', 'Pronto');
     await ate('a tela inteira de volta', async () => Math.abs((await livre()) - antes) < 3);
