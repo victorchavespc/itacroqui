@@ -1,5 +1,5 @@
 import { type Page } from '@playwright/test';
-import { abrirDeMais, arrastar, baixar, botao, criarVia, editar, elementos, expect, lerPng, noCelular, quando, terminar, test, tocar } from './apoio.ts';
+import { abrirDeMais, arrastar, baixar, botao, criarVia, editar, elementos, expect, lerPng, noCelular, quando, sessaoDeToque, terminar, test, tocar } from './apoio.ts';
 
 /** Abre a exportação e confere que não há o aviso de croqui sem escala. */
 async function exportarEmEscala(page: Page): Promise<void> {
@@ -188,11 +188,18 @@ test('com o teclado aberto, um toque só no botão basta: a página não anda de
   await usar.scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   const c = (await usar.boundingBox())!;
-  const dedo = await page.context().newCDPSession(page);
+  const dedo = await sessaoDeToque(page);
   const ponto = { x: c.x + c.width / 2, y: c.y + c.height / 2 };
-  await dedo.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [ponto] });
-  await page.waitForTimeout(120);
-  await dedo.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  if (dedo) {
+    await dedo.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [ponto] });
+    await page.waitForTimeout(120);
+    await dedo.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } else {
+    // No WebKit não dá para segurar o dedo: ele encosta, passa o tempo do teclado sair, e o toque vem no mesmo lugar da tela.
+    await usar.dispatchEvent('pointerdown', { pointerType: 'touch' });
+    await page.waitForTimeout(120);
+    await page.touchscreen.tap(ponto.x, ponto.y);
+  }
   await expect(page.locator('.mesa')).toBeVisible({ timeout: 3000 });
 });
 
@@ -227,11 +234,17 @@ test('com o teclado aberto, o campo volta à vista se o iPhone rolar o painel po
   await expect.poll(cortado).toBe(0);
   // Quem rola com o dedo não é puxado de volta.
   const c = (await painel.boundingBox())!;
-  const dedo = await page.context().newCDPSession(page);
+  const dedo = await sessaoDeToque(page);
   const y = c.y + c.height / 2;
-  await dedo.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 12, y: y - 30 }] });
-  for (let i = 1; i <= 8; i++) await dedo.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 12, y: y - 30 + i * 14 }] });
-  await dedo.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  if (dedo) {
+    await dedo.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 12, y: y - 30 }] });
+    for (let i = 1; i <= 8; i++) await dedo.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 12, y: y - 30 + i * 14 }] });
+    await dedo.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } else {
+    // Sem dedo de verdade no WebKit: ele encosta e o painel rola.
+    await painel.dispatchEvent('pointerdown', { pointerType: 'touch' });
+    await painel.evaluate((e) => (e.scrollTop -= 112));
+  }
   await page.waitForTimeout(700);
   expect(await cortado()).toBeGreaterThan(20);
 });

@@ -85,7 +85,7 @@ type Ponto = readonly [number, number];
 const sessoes = new WeakMap<Page, CDPSession | null>();
 
 /** Toque de verdade no Chromium. O WebKit do Playwright não tem isso: lá o arrasto é com o mouse. */
-async function sessaoDeToque(page: Page): Promise<CDPSession | null> {
+export async function sessaoDeToque(page: Page): Promise<CDPSession | null> {
   if (!sessoes.has(page)) {
     const deToque = noCelular(page) && page.context().browser()?.browserType().name() === 'chromium';
     sessoes.set(page, deToque ? await page.context().newCDPSession(page) : null);
