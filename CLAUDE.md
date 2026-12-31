@@ -113,6 +113,8 @@ Quem mais usa o site está no **Windows 11, no Chrome ou no Edge**: é ali que c
   croqui de cada versão. A fase 2 grava a versão 2; hoje se grava a versão 3.
 - Uso sem internet: `src/semInternet/sw.js` guarda só os arquivos do site. Com internet abre sempre a versão publicada; se a
   rede demorar mais de 3,5 s, abre a guardada. Os croquis não passam por ali.
+- Internet ruim na abertura (`src/comum/carga.ts`): letra que não chega é trocada pela do aparelho, folha de estilo que falha é
+  pedida de novo, e o que não chegar mesmo vira um aviso na tela. O site nunca fica parado sem explicação.
 - Foto enviada vira uma cópia reduzida e sem metadados (GPS, aparelho, data).
 
 **Interface**

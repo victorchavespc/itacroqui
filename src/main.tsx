@@ -6,6 +6,7 @@ import './estilo.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
+import { garantirEstilo } from './comum/carga.ts';
 import { esperarConvite } from './comum/instalar.ts';
 import { acompanharTela, confirmarAoTocarFora } from './comum/tela.ts';
 import { segurarArquivoSolto } from './comum/soltar.ts';
@@ -18,12 +19,18 @@ esperarConvite();
 acompanharTela();
 confirmarAoTocarFora();
 segurarArquivoSolto();
-// O tamanho dos textos entra na conta da folha: as fontes precisam chegar antes do primeiro desenho.
-void carregarFontes().then(() =>
-  createRoot(document.getElementById('raiz')!).render(
+const raiz = document.getElementById('raiz')!;
+void garantirEstilo().then(async (inteiro) => {
+  if (!inteiro) {
+    raiz.textContent = 'O site não carregou inteiro. Confira a internet e abra a página de novo.';
+    return;
+  }
+  // O tamanho dos textos entra na conta da folha: as fontes precisam chegar antes do primeiro desenho.
+  await carregarFontes();
+  createRoot(raiz).render(
     <StrictMode>
       <App />
     </StrictMode>,
-  ),
-);
+  );
+});
 ligarUsoSemInternet();

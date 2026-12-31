@@ -142,6 +142,24 @@ button:disabled {
   margin: auto;
   font-size: 30px;
   font-weight: 700;
+  text-align: center;
+}
+
+/* Se o programa não chegar, só o estilo pode avisar. */
+.abrindo::after {
+  content: 'Não abriu? Confira a internet e recarregue a página.';
+  display: block;
+  padding: 10px 20px;
+  font-size: 16px;
+  font-weight: 500;
+  opacity: 0;
+  animation: surgir 0s 7s forwards;
+}
+
+@keyframes surgir {
+  to {
+    opacity: 1;
+  }
 }
 
 /* ------------------------------------------------------------ botões */
